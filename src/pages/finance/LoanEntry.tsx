@@ -873,7 +873,7 @@ const LoanEntry: React.FC<LoanEntryProps> = ({ editLoanId, onCancelEdit }) => {
     let dueAmount = 0;
 
     if (loanCategory === 'HP') {
-      // HP: flat interest per period; installment 1 principal and doc charges kept at disbursement
+      // HP: flat interest, rate per 30 days; installment 1 (principal + interest) and doc charges kept at disbursement
       const N = Number(installmentsCount);
       if (!Number.isInteger(N) || N < 2 || !Number.isInteger(D) || D < 1) return null;
       const hp = hpLoanPreview(buildHPContract({
@@ -2196,7 +2196,7 @@ const LoanEntry: React.FC<LoanEntryProps> = ({ editLoanId, onCancelEdit }) => {
               />
             </div>
             <div>
-              <label className="text-[11px] font-bold text-slate-700 uppercase mb-1 block">INTEREST ({loanCategory === 'HP' ? '% per period' : '% pm'}) <span className="text-red-500">*</span></label>
+              <label className="text-[11px] font-bold text-slate-700 uppercase mb-1 block">INTEREST ({loanCategory === 'HP' ? '% per 30 days' : '% pm'}) <span className="text-red-500">*</span></label>
               <input
                 type="number"
                 ref={interestRateRef}
@@ -2208,7 +2208,7 @@ const LoanEntry: React.FC<LoanEntryProps> = ({ editLoanId, onCancelEdit }) => {
               />
             </div>
             <div>
-              <label className="text-[11px] font-bold text-slate-700 uppercase mb-1 block">PENALTY ({loanCategory === 'HP' ? '% per period' : '% pm'}) <span className="text-red-500">*</span></label>
+              <label className="text-[11px] font-bold text-slate-700 uppercase mb-1 block">PENALTY ({loanCategory === 'HP' ? '% per 30 days' : '% pm'}) <span className="text-red-500">*</span></label>
               <input
                 type="number"
                 value={penaltyPercent}
@@ -2277,7 +2277,8 @@ const LoanEntry: React.FC<LoanEntryProps> = ({ editLoanId, onCancelEdit }) => {
           {loanCategory === 'HP' && liveCalculations?.hp && (
             <div className="bg-indigo-50 border border-indigo-100 rounded-lg px-3 py-2 text-xs text-indigo-900 leading-relaxed">
               <span className="font-bold">HP schedule: </span>
-              installment 1 = {formatRupee(liveCalculations.hp.schedule[0].principal)} principal, kept today.
+              installment 1 = {formatRupee(liveCalculations.hp.schedule[0].principal)} principal + {formatRupee(liveCalculations.hp.schedule[0].interest)} interest, kept today
+              {liveCalculations.docFees > 0 ? <> with {formatRupee(liveCalculations.docFees)} document charges (kept {formatRupee(liveCalculations.hp.keptBack)} in all)</> : null}.
               Then {liveCalculations.hp.schedule.length - 1} installments of {formatRupee(liveCalculations.hp.installmentAmount)} every {durationMonths} days
               ({formatRupee(liveCalculations.hp.principalPerInstallment)} principal + {formatRupee(liveCalculations.hp.interestPerInstallment)} interest),
               first on {liveCalculations.hp.schedule[1]?.dueDate}, last on {liveCalculations.hp.lastDueDate}.

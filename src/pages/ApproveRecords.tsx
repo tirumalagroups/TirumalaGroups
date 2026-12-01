@@ -13,7 +13,6 @@ import ModeLabel from '../components/UI/ModeLabel';
 import { format } from 'date-fns';
 import { getTableName } from '../lib/tableNames';
 import { getSharedPrintStyles } from '../utils/print';
-import { deletedOnDay } from '../utils/dateUtils';
 import { useBook } from '../contexts/BookContext';
 import {
   FileText,
@@ -390,9 +389,9 @@ const ApproveRecords: React.FC = () => {
     }
     setFilteredApprovedEntries(approved);
 
-    // 3. Apply filters to deleted records (by the day the entry was deleted, as on the Deleted Records page)
+    // 3. Deleted records: every delete still waiting for approval, whatever date is picked
+    //    (the date above only moves through days with pending entries, so a date filter hid them)
     let del = [...deletedEntries];
-    if (filters.date) del = del.filter(d => deletedOnDay(d) === filters.date);
     if (filters.company) del = del.filter(d => d.company_name === filters.company);
     if (filters.mainAccount) del = del.filter(d => d.acc_name === filters.mainAccount);
     if (filters.subAccount) del = del.filter(d => d.sub_acc_name === filters.subAccount);
@@ -439,10 +438,7 @@ const ApproveRecords: React.FC = () => {
     // Calculate deleted records summary
     let deletedFiltered = [...deletedEntries];
     
-    // Apply same filters to deleted records
-    if (filters.date) {
-      deletedFiltered = deletedFiltered.filter(d => deletedOnDay(d) === filters.date);
-    }
+    // Same filters as the list above: all dates, company / account / staff if chosen
     if (filters.company) {
       deletedFiltered = deletedFiltered.filter(d => d.company_name === filters.company);
     }
@@ -2049,7 +2045,7 @@ const ApproveRecords: React.FC = () => {
 
       {/* Deleted Records Approval */}
       {!loading && (
-        <Card title='Deleted Records' subtitle={`Showing ${filteredDeletedEntries.length} of ${deletedSummary.totalRecords} deleted records`}>
+        <Card title='Deleted Records' subtitle={`${filteredDeletedEntries.length} delete request${filteredDeletedEntries.length === 1 ? '' : 's'} waiting for approval (all dates), out of ${deletedSummary.totalRecords} deleted records`}>
           <div className='mb-4 flex gap-2'>
             <Button
               variant='secondary'

@@ -1,6 +1,6 @@
 /**
  * Loan entry form, HP: renders the real form (in-memory database), picks HP LEDGER and checks the
- * Installments field, the "% per period" labels, the net amount and the schedule line.
+ * Installments field, the "% per 30 days" labels, the net amount and the schedule line.
  */
 import { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
@@ -67,15 +67,15 @@ describe('Loan entry form: HP', () => {
     container.remove();
   });
 
-  it('HP shows Installments, per-period labels, net 89,000 and the schedule line', async () => {
+  it('HP shows Installments, per-30-days labels, net 86,000 and the schedule line', async () => {
     const select = Array.from(container.querySelectorAll('select')).find(s => Array.from(s.options).some(o => o.value === 'HP')) as HTMLSelectElement;
     expect(select).toBeTruthy();
     expect(text()).not.toContain('INSTALLMENTS *');
     await setNative(select, 'HP');
     await settle();
 
-    expect(text()).toContain('INTEREST (% per period)');
-    expect(text()).toContain('PENALTY (% per period)');
+    expect(text()).toContain('INTEREST (% per 30 days)');
+    expect(text()).toContain('PENALTY (% per 30 days)');
     expect(inputAfterLabel('INSTALLMENTS')).toBeTruthy();
     expect(inputAfterLabel('PERIOD (DAYS)')!.value).toBe('30');
     expect(container.querySelector('input[value="HP001"]')).toBeTruthy();
@@ -85,17 +85,19 @@ describe('Loan entry form: HP', () => {
     await setNative(inputAfterLabel('DOC CHARGES')!, '1000');
     await settle();
 
-    expect(text()).toContain('Net Amount To Borrower89,000.00');
-    expect(text()).toContain('installment 1 = 10,000.00 principal, kept today');
+    expect(text()).toContain('Net Amount To Borrower86,000.00');
+    expect(text()).toContain('installment 1 = 10,000.00 principal + 3,000.00 interest, kept today');
+    expect(text()).toContain('with 1,000.00 document charges (kept 14,000.00 in all)');
     expect(text()).toContain('9 installments of 13,000.00 every 30 days');
     expect(text()).toContain('first on 2026-12-01, last on 2027-07-29');
-    expect(text()).toContain('Total interest 27,000.00');
+    expect(text()).toContain('Total interest 30,000.00');
 
-    // 15 days, 3% per period: still 13,000 per installment
+    // 15 days at 3% per 30 days: 1,500 interest, 11,500 per installment
     await setNative(inputAfterLabel('PERIOD (DAYS)')!, '15');
     await settle();
-    expect(text()).toContain('9 installments of 13,000.00 every 15 days');
+    expect(text()).toContain('9 installments of 11,500.00 every 15 days');
     expect(text()).toContain('last on 2027-03-16');
+    expect(text()).toContain('Net Amount To Borrower87,500.00');
   });
 
   it('CD keeps its own labels and no Installments field', async () => {

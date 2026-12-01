@@ -11,6 +11,7 @@ import FinancePrintPreview from '../../components/finance/FinancePrintPreview';
 
 import { financeLedgerSettingsService } from '../../services/financeLedgerSettingsService';
 import { FinanceLedgerSetting } from '../../lib/supabaseFinance';
+import { buildHPContract, hpCalculatorFigures } from '../../services/hpLedgerEngine';
 
 const LOAN_LABELS: Record<string, string> = {
   'CD': 'CASH DEPOSIT (CD)',
@@ -39,6 +40,8 @@ const GeneralCalculator: React.FC = () => {
   const [overdueDays, setOverdueDays] = useState<string>('0');
   const [amountPaid, setAmountPaid] = useState<string>('0');
   const [documentVal, setDocumentVal] = useState<string>('100');
+  // HP only: days between installments (the HP Ledger's period)
+  const [hpDays, setHpDays] = useState<string>('30');
 
   // Print Preview Modal State
   const [showPrintModal, setShowPrintModal] = useState(false);
@@ -68,6 +71,9 @@ const GeneralCalculator: React.FC = () => {
     // Set some sensible default periods based on type to be helpful
     if (type === 'CD') {
       setPeriod('365');
+   } else if (type === 'HP') {
+      setPeriod('10');
+      setHpDays('30');
    } else {
       setPeriod('12');
    }
@@ -86,6 +92,25 @@ const GeneralCalculator: React.FC = () => {
 
     let interest = 0;
     let penalty = 0;
+
+    if (loanType === 'HP') {
+      // Same rules as the HP Ledger (hpLedgerEngine): rate per 30 days, installment 1 and
+      // document charges kept on the loan date, late interest and penalty per day
+      const n = Math.max(1, Math.round(per) || 1);
+      const days = Math.max(1, Math.round(parseFloat(hpDays) || 30));
+      const hp = hpCalculatorFigures(buildHPContract({
+        date: loanDate, amount: P, duration_months: n, period_days: days,
+        interest_rate: R, penalty_percent: O, document_charges: doc,
+      }), oDays, paid);
+      return {
+        interest: hp.totalInterest,
+        penalty: hp.lateCharges,
+        totalBalance: hp.totalBalance,
+        forClose: hp.forClose,
+        payout: hp.netCash,
+        hp,
+      };
+    }
 
     if (loanType === 'CD') {
       // Interest = Principal × Rate% × PeriodDays / 30
@@ -116,8 +141,11 @@ const GeneralCalculator: React.FC = () => {
       totalBalance: Math.round(totalBalance),
       forClose: Math.round(forClose),
       payout: Math.round(payout),
+      hp: null as ReturnType<typeof hpCalculatorFigures> | null,
    };
- }, [loanType, principal, rate, overdue, period, overdueDays, documentVal, amountPaid]);
+ }, [loanType, principal, rate, overdue, period, overdueDays, documentVal, amountPaid, hpDays, loanDate]);
+  const isHP = loanType === 'HP';
+  const fmt = (v: number) => v.toLocaleString('en-IN', isHP ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : undefined);
 
 
   return (
@@ -218,7 +246,7 @@ const GeneralCalculator: React.FC = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="finance-caption uppercase">
-                  {loanType === 'CD' ? 'PERIOD (DAYS)' : 'PERIOD (MONTHS / INSTALMENTS)'}
+                  {loanType === 'CD' ? 'PERIOD (DAYS)' : isHP ? 'INSTALLMENTS' : 'PERIOD (MONTHS / INSTALMENTS)'}
                 </label>
                 <input
                   type="number"
@@ -230,7 +258,7 @@ const GeneralCalculator: React.FC = () => {
               </div>
 
               <div>
-                <label className="finance-caption uppercase">RATE (% / MONTH)</label>
+                <label className="finance-caption uppercase">{isHP ? 'RATE (% PER 30 DAYS)' : 'RATE (% / MONTH)'}</label>
                 <input
                   type="number"
                   step="any"
@@ -242,10 +270,23 @@ const GeneralCalculator: React.FC = () => {
               </div>
             </div>
 
+            {isHP && (
+              <div>
+                <label className="finance-caption uppercase">DAYS PER INSTALLMENT</label>
+                <input
+                  type="number"
+                  value={hpDays}
+                  onChange={(e) => setHpDays(e.target.value)}
+                  placeholder="30"
+                  className="w-full bg-white border border-slate-200 rounded-lg p-2 text-slate-800 focus:ring-1 focus:ring-slate-900 focus:outline-none h-9 shadow-sm finance-header-time"
+                />
+              </div>
+            )}
+
             {/* Overdue Rate & Overdue Days */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="finance-caption uppercase">OVERDUE (% / MONTH)</label>
+                <label className="finance-caption uppercase">{isHP ? 'PENALTY (% PER 30 DAYS)' : 'OVERDUE (% / MONTH)'}</label>
                 <input
                   type="number"
                   step="any"
@@ -257,7 +298,7 @@ const GeneralCalculator: React.FC = () => {
               </div>
 
               <div>
-                <label className="finance-caption uppercase">OVERDUE (DAYS)</label>
+                <label className="finance-caption uppercase">{isHP ? 'DAYS LATE (ONE INSTALLMENT)' : 'OVERDUE (DAYS)'}</label>
                 <input
                   type="number"
                   value={overdueDays}
@@ -307,7 +348,7 @@ const GeneralCalculator: React.FC = () => {
             {/* Period */}
             <div className="p-4 bg-slate-50/50 rounded-xl border border-slate-100">
               <span className="text-slate-400 block finance-small-label uppercase">
-                {loanType === 'CD' ? 'PERIOD (DAYS)' : 'PERIOD (MONTHS)'}
+                {loanType === 'CD' ? 'PERIOD (DAYS)' : isHP ? `INSTALLMENTS (EVERY ${hpDays || 30} DAYS)` : 'PERIOD (MONTHS)'}
               </span>
               <span className="font-mono mt-1 text-slate-900 block finance-h1">
                 {period || '0'}
@@ -316,17 +357,17 @@ const GeneralCalculator: React.FC = () => {
 
             {/* Interest */}
             <div className="p-4 bg-slate-50/50 rounded-xl border border-slate-100">
-              <span className="text-slate-400 block finance-small-label uppercase">INTEREST</span>
+              <span className="text-slate-400 block finance-small-label uppercase">{isHP ? 'TOTAL INTEREST' : 'INTEREST'}</span>
               <span className="font-mono mt-1 text-red-650 block finance-h1">
-                {calculation.interest.toLocaleString('en-IN')}
+                {fmt(calculation.interest)}
               </span>
             </div>
 
             {/* Penalty */}
             <div className="p-4 bg-slate-50/50 rounded-xl border border-slate-100">
-              <span className="text-slate-400 block finance-small-label uppercase">PENALTY</span>
+              <span className="text-slate-400 block finance-small-label uppercase">{isHP ? 'LATE INTEREST + PENALTY' : 'PENALTY'}</span>
               <span className="font-mono mt-1 text-red-650 block finance-h1">
-                {calculation.penalty.toLocaleString('en-IN')}
+                {fmt(calculation.penalty)}
               </span>
             </div>
 
@@ -350,15 +391,23 @@ const GeneralCalculator: React.FC = () => {
             <div className="p-4 bg-emerald-50/50 rounded-xl border border-emerald-100">
               <span className="text-emerald-700 block finance-small-label uppercase">PAYOUT</span>
               <span className="font-mono mt-1 text-emerald-700 block finance-h1">
-                {calculation.payout.toLocaleString('en-IN')}
+                {fmt(calculation.payout)}
               </span>
             </div>
+
+            {calculation.hp && (
+              <div className="p-4 bg-indigo-50/60 rounded-xl border border-indigo-100 col-span-2 text-indigo-900 finance-caption leading-relaxed">
+                <span className="block">INSTALLMENT: {fmt(calculation.hp.installmentAmount)} ({fmt(calculation.hp.principalPerInstallment)} PRINCIPAL + {fmt(calculation.hp.interestPerInstallment)} INTEREST) EVERY {hpDays || 30} DAYS</span>
+                <span className="block">KEPT ON THE LOAN DATE: {fmt(calculation.hp.keptBack)} (INSTALLMENT 1 + DOCUMENT CHARGES)</span>
+                <span className="block">FOR CLOSE = CLOSING ON THE FIRST DUE DATE ({calculation.hp.schedule[1]?.dueDate?.split('-').reverse().join('/') || '-'})</span>
+              </div>
+            )}
 
             {/* Total Balance */}
             <div className="p-4 bg-slate-50/50 rounded-xl border border-slate-100 col-span-2">
               <span className="text-slate-400 block finance-small-label uppercase">TOTAL BALANCE</span>
               <span className="font-mono mt-1 text-slate-900 block finance-h1">
-                {calculation.totalBalance.toLocaleString('en-IN')}
+                {fmt(calculation.totalBalance)}
               </span>
             </div>
 
@@ -366,7 +415,7 @@ const GeneralCalculator: React.FC = () => {
             <div className="p-4 bg-slate-50/50 rounded-xl border border-slate-100 col-span-2">
               <span className="text-slate-400 block finance-small-label uppercase">FOR CLOSE</span>
               <span className="font-mono mt-1 text-slate-900 block finance-h1">
-                {calculation.forClose.toLocaleString('en-IN')}
+                {fmt(calculation.forClose)}
               </span>
             </div>
 
@@ -409,11 +458,11 @@ const GeneralCalculator: React.FC = () => {
               </tr>
               <tr className="border-b border-slate-200">
                 <td className="bg-slate-50 px-3 py-2 w-1/3 border-r border-slate-300 finance-input">LOAN PERIOD</td>
-                <td className="px-3 py-2 finance-input">{period} {loanType === 'CD' ? 'DAYS' : 'MONTHS'}</td>
+                <td className="px-3 py-2 finance-input">{period} {loanType === 'CD' ? 'DAYS' : isHP ? `INSTALLMENTS, EVERY ${hpDays || 30} DAYS` : 'MONTHS'}</td>
               </tr>
               <tr className="border-b border-slate-200">
                 <td className="bg-slate-50 px-3 py-2 w-1/3 border-r border-slate-300 finance-input">INTEREST RATE</td>
-                <td className="px-3 py-2 finance-input">{rate}% / MONTH</td>
+                <td className="px-3 py-2 finance-input">{rate}% {isHP ? 'PER 30 DAYS' : '/ MONTH'}</td>
               </tr>
               <tr className="border-b border-slate-200">
                 <td className="bg-slate-50 px-3 py-2 w-1/3 border-r border-slate-300 finance-input">OVERDUE DAYS</td>
@@ -429,7 +478,7 @@ const GeneralCalculator: React.FC = () => {
               </tr>
               <tr className="border-b border-slate-200">
                 <td className="bg-slate-50 px-3 py-2 w-1/3 border-r border-slate-300 finance-input">PAYOUT DISBURSED</td>
-                <td className="px-3 py-2 font-mono text-emerald-700 finance-input">{calculation.payout.toLocaleString('en-IN')}</td>
+                <td className="px-3 py-2 font-mono text-emerald-700 finance-input">{fmt(calculation.payout)}</td>
               </tr>
             </tbody>
           </table>
@@ -442,11 +491,11 @@ const GeneralCalculator: React.FC = () => {
             <tbody>
               <tr className="border-b border-slate-200">
                 <td className="bg-slate-50 px-3 py-2 w-1/3 border-r border-slate-300 finance-input">INTEREST</td>
-                <td className="px-3 py-2 font-mono finance-input">{calculation.interest.toLocaleString('en-IN')}</td>
+                <td className="px-3 py-2 font-mono finance-input">{fmt(calculation.interest)}</td>
               </tr>
               <tr className="border-b border-slate-200">
                 <td className="bg-slate-50 px-3 py-2 w-1/3 border-r border-slate-300 finance-input">PENALTY</td>
-                <td className="px-3 py-2 font-mono finance-input">{calculation.penalty.toLocaleString('en-IN')}</td>
+                <td className="px-3 py-2 font-mono finance-input">{fmt(calculation.penalty)}</td>
               </tr>
               <tr className="border-b border-slate-200">
                 <td className="bg-slate-50 px-3 py-2 w-1/3 border-r border-slate-300 finance-input">AMOUNT PAID</td>
@@ -454,11 +503,11 @@ const GeneralCalculator: React.FC = () => {
               </tr>
               <tr className="border-b border-slate-200">
                 <td className="bg-slate-50 px-3 py-2 w-1/3 border-r border-slate-300 finance-input">TOTAL BALANCE</td>
-                <td className="px-3 py-2 font-mono text-red-700 finance-input">{calculation.totalBalance.toLocaleString('en-IN')}</td>
+                <td className="px-3 py-2 font-mono text-red-700 finance-input">{fmt(calculation.totalBalance)}</td>
               </tr>
               <tr className="border-b border-slate-200">
                 <td className="bg-slate-50 px-3 py-2 w-1/3 border-r border-slate-300 font-sans finance-input">FOR CLOSE</td>
-                <td className="px-3 py-2 font-mono text-slate-900 finance-input">{calculation.forClose.toLocaleString('en-IN')}</td>
+                <td className="px-3 py-2 font-mono text-slate-900 finance-input">{fmt(calculation.forClose)}</td>
               </tr>
             </tbody>
           </table>

@@ -29,6 +29,8 @@ import {
   Bell,
   RefreshCw,
   CalendarCheck,
+  Receipt,
+  FileSpreadsheet,
 } from 'lucide-react';
 import { supabaseDB } from '../../lib/supabaseDatabase';
 import { useOffline } from '../../contexts/OfflineContext';
@@ -159,6 +161,9 @@ const Sidebar: React.FC = () => {
       path: '/balance-sheet',
       key: 'balance_sheet',
     },
+    // Invoices: Regular and ITR each keep their own (kept apart from the Day Book)
+    { icon: Receipt, label: 'New Invoice', path: '/new-invoice', key: 'new_invoice' },
+    { icon: FileSpreadsheet, label: 'Invoice Reports', path: '/invoice-reports', key: 'invoice_reports' },
     { icon: Truck, label: 'Vehicles', path: '/vehicles', key: 'vehicles' },
     { icon: Bell, label: 'Reminders', path: '/reminders', key: 'reminders' },
     { icon: RefreshCw, label: 'Sync Center', path: '/sync-center', key: 'sync_center' },
