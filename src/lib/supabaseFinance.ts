@@ -2156,14 +2156,14 @@ class SupabaseFinance {
   }
 
   /**
-   * HP loan-date row in finance_transactions: installment 1 principal + document charges kept back.
-   * The Day Book reads the split from its remarks (HP principal and HP DOCUMENT CHARGES credits).
+   * HP loan-date row in finance_transactions: installment 1 (principal + interest) and document charges kept back.
+   * The Day Book reads the split from its remarks (HP principal, HP INTEREST and HP DOCUMENT CHARGES credits).
    * Rewrites the row if one exists (used when an unpaid HP loan is edited).
    */
   async writeHPOpeningRow(loan: any, staffName: string): Promise<void> {
     const contract = buildHPContract(loan);
     const opening = hpOpening(contract);
-    const amount = hpRound(opening.installment1Principal + opening.docCharges);
+    const amount = opening.keptBack;
     const { data: rows } = await supabase
       .from('finance_transactions')
       .select('id, remarks')

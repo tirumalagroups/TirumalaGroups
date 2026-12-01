@@ -280,14 +280,15 @@ const HPLedger: React.FC = () => {
     const openTx = transactions.find(t => isHPOpeningRow(t));
     rows.push({
       id: 'loan-issue', txId: openTx?.id || null, date: String(selectedLoan.date).slice(0, 10), receiptNo: '—', eventType: 'Loan Issue',
-      principalPaid: opening.installment1Principal, interestPaid: 0, lateInterestPaid: 0, penaltyPaid: 0, docCharges: opening.docCharges,
-      totalPaid: hpRound(opening.installment1Principal + opening.docCharges),
+      principalPaid: opening.installment1Principal, interestPaid: opening.installment1Interest, lateInterestPaid: 0, penaltyPaid: 0, docCharges: opening.docCharges,
+      totalPaid: opening.keptBack,
       outstandingPrincipal: hpRound(amount - opening.installment1Principal), presentDue: 0,
-      operator: openTx?.collected_by || disb?.collected_by || 'Staff', remarks: 'Loan given; installment 1 principal and document charges kept',
+      operator: openTx?.collected_by || disb?.collected_by || 'Staff', remarks: 'Loan given; installment 1 (principal and interest) and document charges kept',
       installments: [1],
       raw: [
         { id: 'r-disb', account: 'HP Disbursement', entryType: 'Disbursement', credit: 0, debit: amount, particulars: 'Loan given', user: disb?.collected_by || 'Staff' },
         { id: 'r-p1', account: 'HP Principal Amount', entryType: 'installment 1', credit: opening.installment1Principal, debit: 0, particulars: 'Installment 1 kept at disbursement', user: openTx?.collected_by || 'Staff' },
+        ...(opening.installment1Interest > 0 ? [{ id: 'r-i1', account: 'HP Interest', entryType: 'interest_payment', credit: opening.installment1Interest, debit: 0, particulars: 'Installment 1 interest kept at disbursement', user: openTx?.collected_by || 'Staff' }] : []),
         ...(opening.docCharges > 0 ? [{ id: 'r-doc', account: 'HP Document Charges', entryType: 'document_charge', credit: opening.docCharges, debit: 0, particulars: 'Document charges collected', user: openTx?.collected_by || 'Staff' }] : []),
       ],
     });
@@ -856,7 +857,7 @@ const HPLedger: React.FC = () => {
                         <div className="px-2.5 py-1.5 border-r border-slate-200">
                           <span className="text-[13px] text-slate-500 font-bold uppercase block tracking-wider leading-none mb-0.5">Rate / Penalty</span>
                           <span className="text-[16px] font-bold text-slate-900">{position.contract.interestRate.toFixed(2)}% / {position.contract.penaltyRate.toFixed(2)}%</span>
-                          <span className="text-[11px] text-slate-500 font-semibold block leading-none">per period</span>
+                          <span className="text-[11px] text-slate-500 font-semibold block leading-none">per 30 days</span>
                         </div>
                         <div className="px-2.5 py-1.5">
                           <span className="text-[13px] text-slate-500 font-bold uppercase block tracking-wider leading-none mb-0.5">Installments</span>
@@ -1428,7 +1429,8 @@ const HPLedger: React.FC = () => {
                 <span className="text-[10px] font-black uppercase text-slate-800 tracking-wider block border-b pb-1 mb-1.5">Opening Details</span>
                 <div className="flex justify-between"><span className="text-slate-500">Loan Date:</span> <span className="font-extrabold text-slate-900">{formatDateOld(selectedLoan.date)}</span></div>
                 <div className="flex justify-between"><span className="text-slate-500">Opening Loan Principal:</span> <span className="font-extrabold text-slate-900">{money(Number(selectedLoan.amount))}</span></div>
-                <div className="flex justify-between"><span className="text-slate-500">Installment 1 kept at disbursement:</span> <span className="font-extrabold text-slate-900">{money(opening.installment1Principal)}</span></div>
+                <div className="flex justify-between"><span className="text-slate-500">Installment 1 principal kept:</span> <span className="font-extrabold text-slate-900">{money(opening.installment1Principal)}</span></div>
+                <div className="flex justify-between"><span className="text-slate-500">Installment 1 interest kept:</span> <span className="font-extrabold text-slate-900">{money(opening.installment1Interest)}</span></div>
                 <div className="flex justify-between"><span className="text-slate-500">Document Charges Paid:</span> <span className="font-extrabold text-slate-900">{money(opening.docCharges)}</span></div>
               </div>
               <div className="space-y-1.5 text-[11px] font-sans">
@@ -1443,7 +1445,7 @@ const HPLedger: React.FC = () => {
             {(() => {
               const details: Array<[string, string]> = [
                 ['Loan Amount', money(Number(selectedLoan.amount))],
-                ['Rate / Penalty (per period)', `${position.contract.interestRate.toFixed(2)}% / ${position.contract.penaltyRate.toFixed(2)}%`],
+                ['Rate / Penalty (per 30 days)', `${position.contract.interestRate.toFixed(2)}% / ${position.contract.penaltyRate.toFixed(2)}%`],
                 ['Installments', `${position.installmentsPaid} of ${position.installmentsTotal} (every ${position.contract.periodDays} days)`],
                 ['Installment Amount', money(position.installments[1]?.amount ?? 0)],
                 ['Loan Date', formatDateOld(selectedLoan.date) || '—'],

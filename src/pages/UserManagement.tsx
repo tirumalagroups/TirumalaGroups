@@ -80,6 +80,8 @@ const REGULAR_FEATURES: Feature[] = [
   { key: 'export', name: 'Export' },
   { key: 'csv_upload', name: 'CSV Upload' },
   { key: 'balance_sheet', name: 'Balance Sheet' },
+  { key: 'new_invoice', name: 'New Invoice' },
+  { key: 'invoice_reports', name: 'Invoice Reports' },
   { key: 'vehicles', name: 'Vehicles' },
   { key: 'reminders', name: 'Reminders' },
   { key: 'sync_center', name: 'Sync Center' },

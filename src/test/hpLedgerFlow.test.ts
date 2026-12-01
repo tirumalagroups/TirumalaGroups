@@ -18,7 +18,7 @@ vi.mock('../lib/supabase', async () => {
 import { supabaseFinance } from '../lib/supabaseFinance';
 import { dailyFinancialTransactionService } from '../services/dailyFinancialTransactionService';
 
-// Example A: 1,00,000; 10 installments every 30 days; 3% + 0.75% per period; doc 1,000; 1 Nov 2026
+// Example A: 1,00,000; 10 installments every 30 days; 3% + 0.75% per 30 days; doc 1,000; 1 Nov 2026
 const hpPayload = (over: any = {}) => ({
   loan_id: 'HP001', customer_id: 'cust-1', date: '2026-11-01', amount: 100000, interest_rate: 3,
   duration_months: 10, period_days: 30, due_type: 'Daily', due_amount: 13000, penalty_percent: 0.75,
@@ -51,16 +51,17 @@ describe('HP loan: save, receipts, Day Book, Due List, edit, close', () => {
     });
   });
 
-  it('saving: loan given 1,00,000; 10,000 + 1,000 kept on the loan date; no CD rows, no dues rows', async () => {
+  it('saving: loan given 1,00,000; 10,000 + 3,000 interest + 1,000 kept on the loan date; no CD rows, no dues rows', async () => {
     const loan = await newLoan();
     const txs = fake.db.tables.finance_transactions.filter((t: any) => t.loan_id === loan.id);
-    expect(txs.map((t: any) => `${t.type}|${t.amount}`)).toEqual(['Disbursement|100000', 'Collection|11000']);
+    expect(txs.map((t: any) => `${t.type}|${t.amount}`)).toEqual(['Disbursement|100000', 'Collection|14000']);
     expect(fake.db.tables.finance_cd_ledger_entries).toEqual([]);
     expect(fake.db.tables.finance_dues).toEqual([]);
     expect(await dayBook('2026-11-01')).toEqual([
       'HP DISBURSEMENT|0|10000',
       'HP DISBURSEMENT|100000|0',
       'HP DOCUMENT CHARGES|0|1000',
+      'HP INTEREST|0|3000',
     ]);
   });
 
@@ -114,7 +115,8 @@ describe('HP loan: save, receipts, Day Book, Due List, edit, close', () => {
     const loan = await newLoan();
     await supabaseFinance.updateLoan(loan.id, { ...hpPayload({ amount: 120000, document_charges: 500 }) } as any, 'TESTER');
     const txs = fake.db.tables.finance_transactions.filter((t: any) => t.loan_id === loan.id);
-    expect(txs.map((t: any) => `${t.type}|${t.amount}`).sort()).toEqual(['Collection|12500', 'Disbursement|120000']);
+    // 1,20,000 / 10 = 12,000 principal + 3,600 interest + 500 doc charges
+    expect(txs.map((t: any) => `${t.type}|${t.amount}`).sort()).toEqual(['Collection|16100', 'Disbursement|120000']);
     expect(fake.db.tables.finance_dues).toEqual([]);
   });
 

@@ -1,14 +1,16 @@
 /**
  * HP (HIRE PURCHASE) LEDGER ENGINE: the one place where HP amounts are worked out.
  *
- * Rules (agreed with the owner 12 Nov 2026, see "HP Ledger Knowledge Base"):
- *  - Flat interest PER PERIOD on the full loan: interest per installment = loan x rate%.
+ * Rules (agreed with the owner 12 Nov 2026, changed 1 Dec 2026; see "HP Ledger Knowledge Base"):
+ *  - The rate is per 30 days. Flat interest on the full loan:
+ *    interest per installment = loan x rate% / 30 x period days (30 days: loan x rate%).
  *  - Principal per installment = loan / installments (the last one takes any paise difference).
- *  - Installment 1 = principal only, taken at disbursement (paid on the loan date, no interest).
+ *  - Installment 1 (principal AND interest) and the document charges are kept back at
+ *    disbursement: the customer gets loan - installment 1 - document charges.
  *  - Installment N is due on loan date + (N - 1) x period days.
  *  - Days late = payment date - due date.
- *  - Late interest: unpaid amount x rate% / period days, per day.
- *  - Penalty: when an installment is still unpaid after the grace days (5), penalty% / period days
+ *  - Late interest: unpaid amount x rate% / 30, per day.
+ *  - Penalty: when an installment is still unpaid after the grace days (5), penalty% / 30
  *    per day is added, counted back from day 1, on the part still unpaid after the grace days.
  *    A part paid inside the grace days is charged late interest only.
  *  - A payment goes to the oldest installment first; inside an installment: penalty, late interest,
@@ -40,8 +42,8 @@ export interface HPContract {
   amount: number;
   installments: number;
   periodDays: number;
-  interestRate: number; // % per period
-  penaltyRate: number; // % per period
+  interestRate: number; // % per 30 days
+  penaltyRate: number; // % per 30 days
   graceDays: number;
   docCharges: number;
 }
@@ -73,16 +75,24 @@ export interface HPScheduleRow {
   amount: number;
 }
 
+/** Days in a month for HP rates: the interest and penalty rates are per 30 days. */
+export const HP_RATE_DAYS = 30;
+
+/** Flat interest of one installment: loan x rate% / 30 x period days. */
+export function hpInterestPerInstallment(c: HPContract): number {
+  return hpRound((c.amount * c.interestRate / 100) * (c.periodDays / HP_RATE_DAYS));
+}
+
 export function buildHPSchedule(c: HPContract): HPScheduleRow[] {
   const n = Math.max(1, c.installments);
   const each = hpRound(c.amount / n);
-  const interest = hpRound(c.amount * c.interestRate / 100);
+  const interest = hpInterestPerInstallment(c);
   const rows: HPScheduleRow[] = [];
   let principalSoFar = 0;
   for (let k = 1; k <= n; k++) {
     const principal = k === n ? hpRound(c.amount - principalSoFar) : each;
     principalSoFar = hpRound(principalSoFar + principal);
-    const int = k === 1 ? 0 : interest;
+    const int = interest;
     rows.push({
       no: k,
       dueDate: addCalendarDays(c.loanDate, (k - 1) * c.periodDays),
@@ -94,15 +104,20 @@ export function buildHPSchedule(c: HPContract): HPScheduleRow[] {
   return rows;
 }
 
-/** What is kept back on the loan date: installment 1 principal and the document charges. */
+/** What is kept back on the loan date: installment 1 (principal and interest) and the document charges. */
 export function hpOpening(c: HPContract) {
   const first = buildHPSchedule(c)[0];
   const installment1Principal = first ? first.principal : 0;
+  const installment1Interest = first ? first.interest : 0;
+  const docCharges = hpRound(c.docCharges);
+  const keptBack = hpRound(installment1Principal + installment1Interest + docCharges);
   return {
     disbursed: hpRound(c.amount),
     installment1Principal,
-    docCharges: hpRound(c.docCharges),
-    netCash: hpRound(c.amount - installment1Principal - c.docCharges),
+    installment1Interest,
+    docCharges,
+    keptBack,
+    netCash: hpRound(c.amount - keptBack),
   };
 }
 
@@ -113,13 +128,43 @@ export function hpLoanPreview(c: HPContract) {
   const opening = hpOpening(c);
   return {
     principalPerInstallment: schedule[0]?.principal ?? 0,
-    interestPerInstallment: later[0]?.interest ?? 0,
-    installmentAmount: later[0]?.amount ?? schedule[0]?.amount ?? 0,
+    interestPerInstallment: schedule[0]?.interest ?? 0,
+    installmentAmount: schedule[0]?.amount ?? 0,
+    installment1Amount: hpRound(opening.installment1Principal + opening.installment1Interest),
+    keptBack: opening.keptBack,
     netCash: opening.netCash,
-    totalInterest: hpRound(later.reduce((s, r) => s + r.interest, 0)),
+    /** Interest of every installment, installment 1 included */
+    totalInterest: hpRound(schedule.reduce((s, r) => s + r.interest, 0)),
     customerPaysLater: hpRound(later.reduce((s, r) => s + r.amount, 0)),
     lastDueDate: schedule[schedule.length - 1]?.dueDate ?? c.loanDate,
     schedule,
+  };
+}
+
+/**
+ * General Calculator, HP mode: the HP Ledger rules without dates.
+ *  - late charges for one installment paid `overdueDays` late (late interest per day; penalty only
+ *    after the grace days, then counted back from day 1)
+ *  - Total Balance: the installments still to pay after the loan date + those late charges - amount paid
+ *  - For Close: closing on the first due date = principal left after installment 1 + that
+ *    installment's interest + the late charges - amount paid (later interest is waived)
+ */
+export function hpCalculatorFigures(c: HPContract, overdueDays: number, amountPaid: number) {
+  const p = hpLoanPreview(c);
+  const d = Math.max(0, Math.floor(overdueDays || 0));
+  const U = p.installmentAmount;
+  const lateInterest = hpRound((U * c.interestRate / 100 / HP_RATE_DAYS) * d);
+  const penalty = d > c.graceDays ? hpRound((U * c.penaltyRate / 100 / HP_RATE_DAYS) * d) : 0;
+  const lateCharges = hpRound(lateInterest + penalty);
+  const paid = Math.max(0, hpRound(amountPaid || 0));
+  const principalAfterFirst = hpRound(c.amount - p.principalPerInstallment);
+  return {
+    ...p,
+    lateInterest,
+    penalty,
+    lateCharges,
+    totalBalance: hpRound(p.customerPaysLater + lateCharges - paid),
+    forClose: hpRound(principalAfterFirst + (c.installments > 1 ? p.interestPerInstallment : 0) + lateCharges - paid),
   };
 }
 
@@ -219,9 +264,9 @@ const unpaidOf = (s: HPInstallmentState) => hpRound(s.principal - s.principalPai
 function freshState(c: HPContract): HPInstallmentState[] {
   return buildHPSchedule(c).map(r => ({
     ...r,
-    // installment 1 is taken at disbursement
+    // installment 1 (principal and interest) is taken at disbursement
     principalPaid: r.no === 1 ? r.principal : 0,
-    interestPaid: 0,
+    interestPaid: r.no === 1 ? r.interest : 0,
     lateInterestAccrued: 0,
     lateInterestPaid: 0,
     penaltyAccrued: 0,
@@ -239,8 +284,8 @@ function accrue(c: HPContract, s: HPInstallmentState, T: string) {
   if (differenceInCalendarDays(T, s.dueDate) <= 0) return;
   const U = unpaidOf(s);
   if (U <= 0) return;
-  const perDayInterest = (U * c.interestRate) / 100 / c.periodDays;
-  const perDayPenalty = (U * c.penaltyRate) / 100 / c.periodDays;
+  const perDayInterest = (U * c.interestRate) / 100 / HP_RATE_DAYS;
+  const perDayPenalty = (U * c.penaltyRate) / 100 / HP_RATE_DAYS;
 
   const liDays = differenceInCalendarDays(T, s.lateInterestTo);
   if (liDays > 0) {
@@ -283,7 +328,7 @@ function currentPeriodInterestAt(c: HPContract, states: HPInstallmentState[], T:
   const prevDue = states[next.no - 2].dueDate;
   const used = differenceInCalendarDays(T, prevDue);
   if (used <= 0) return 0;
-  return hpRound((next.interest * used) / c.periodDays);
+  return hpRound((c.amount * c.interestRate / 100) * (used / HP_RATE_DAYS));
 }
 
 function closeFigures(c: HPContract, states: HPInstallmentState[], T: string) {
@@ -529,10 +574,11 @@ export const HP_OPENING_PREFIX = 'HP Opening';
 export const HP_COLLECTION_PREFIX = 'HP Collection';
 export const HP_CLOSE_PREFIX = 'HP Close';
 
-/** Remarks for the loan-date row: installment 1 principal and document charges kept back. */
+/** Remarks for the loan-date row: installment 1 (principal and interest) and document charges kept back. */
 export function hpOpeningRemarks(c: HPContract): string {
   const o = hpOpening(c);
   const parts = [`Prin: ${money(o.installment1Principal)}`];
+  if (o.installment1Interest > 0) parts.push(`Interest: ${money(o.installment1Interest)}`);
   if (o.docCharges > 0) parts.push(`Doc Charges: ${money(o.docCharges)}`);
   return `${HP_OPENING_PREFIX} - Installment 1 kept at disbursement (${parts.join(', ')})`;
 }

@@ -39,6 +39,8 @@ import Reminders from './pages/Reminders';
 import DebugInfo from './components/UI/DebugInfo';
 import { BookProvider } from './contexts/BookContext';
 import BookManagement from './pages/BookManagement';
+import NewInvoice from './pages/NewInvoice';
+import InvoiceReports from './pages/InvoiceReports';
 import { OfflineProvider, useOffline } from './contexts/OfflineContext';
 import SyncCenter from './pages/SyncCenter';
 
@@ -310,6 +312,8 @@ const AppContent: React.FC = () => {
           <Route path='bank-guarantees' element={<OfflineGuard><BankGuarantees /></OfflineGuard>} />
           <Route path='drivers' element={<OfflineGuard><Drivers /></OfflineGuard>} />
           <Route path='csv-upload' element={<OfflineGuard><CsvUpload /></OfflineGuard>} />
+          <Route path='new-invoice' element={<OfflineGuard><NewInvoice /></OfflineGuard>} />
+          <Route path='invoice-reports' element={<OfflineGuard><InvoiceReports /></OfflineGuard>} />
 
           {/* Finance Mode Routes (All Guarded Offline) */}
           <Route path='finance' element={<OfflineGuard><FinanceDashboard /></OfflineGuard>} />

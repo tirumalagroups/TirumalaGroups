@@ -46,8 +46,8 @@ describe('New loan save: CD opening rows only where they belong', () => {
     expect(loan).toBeTruthy();
     expect(fake.db.tables.finance_cd_ledger_entries.filter((e: any) => e.loan_id === loan!.id)).toEqual([]);
     const tx = fake.db.tables.finance_transactions.filter((t: any) => t.loan_id === loan!.id);
-    // loan given, and installment 1 principal (1,00,000 / 10) + doc charges 500 kept on the loan date
-    expect(tx.map((t: any) => `${t.type}|${t.amount}`)).toEqual(['Disbursement|100000', 'Collection|10500']);
+    // loan given, and installment 1 (10,000 principal + 3,000 interest) + doc charges 500 kept on the loan date
+    expect(tx.map((t: any) => `${t.type}|${t.amount}`)).toEqual(['Disbursement|100000', 'Collection|13500']);
   });
 
   it('HP loan: the Day Book shows the disbursement once, under HP, never under CD', async () => {
@@ -56,7 +56,8 @@ describe('New loan save: CD opening rows only where they belong', () => {
     expect(rows.map(r => `${r.headOfAccount}|${r.debit}|${r.credit}|${r.category}`).sort()).toEqual([
       'HP DISBURSEMENT|0|10000|HP',
       'HP DISBURSEMENT|100000|0|HP',
-      'HP DOCUMENT CHARGES|0|500|HP'
+      'HP DOCUMENT CHARGES|0|500|HP',
+      'HP INTEREST|0|3000|HP'
     ]);
     expect(rows.some(r => r.headOfAccount.startsWith('CD'))).toBe(false);
   });
