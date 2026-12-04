@@ -94,26 +94,18 @@ const DeletedRecords: React.FC = () => {
     }
   }, [showCalendar]);
 
-  // Get dates that have deleted records
+  // Red dots (4 Dec 2026): only days that still have a delete WAITING for approval, on the day it was
+  // deleted (same rule as Approve Records). Once it is approved or rejected, the dot goes off.
   const getDatesWithDeletedRecords = useMemo(() => {
     const datesWithDeleted = new Set<string>();
     deletedRecords.forEach(record => {
-      if (record.deleted_at) {
-        try {
-          // Extract date from deleted_at (which is a timestamp)
-          const deletedDate = new Date(record.deleted_at);
-          if (!isNaN(deletedDate.getTime())) {
-            const dateStr = format(deletedDate, 'yyyy-MM-dd');
-            datesWithDeleted.add(dateStr);
-          }
-        } catch (error) {
-          console.warn('Invalid date format for deleted record:', record.deleted_at, error);
-        }
+      const approved: any = record.approved;
+      const waiting = approved !== true && String(approved).toLowerCase() !== 'true' && approved !== 'rejected';
+      if (waiting) {
+        const day = deletedOnDay(record);
+        if (day) datesWithDeleted.add(day);
       }
     });
-    
-    console.log('Calendar: Dates with deleted records:', Array.from(datesWithDeleted).sort());
-    
     return datesWithDeleted;
   }, [deletedRecords]);
 
@@ -483,7 +475,7 @@ const DeletedRecords: React.FC = () => {
         <div className="mt-3 flex items-center justify-between text-xs text-gray-500">
           <div className="flex items-center gap-2">
             <div className="w-1.5 h-1.5 bg-red-500 rounded-full opacity-80 shadow-sm"></div>
-            <span>Has deleted records</span>
+            <span>Delete waiting for approval</span>
           </div>
           <div className="flex gap-2">
             {selectedDate && (

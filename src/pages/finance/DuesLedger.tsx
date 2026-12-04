@@ -68,7 +68,8 @@ const DuesLedger: React.FC = () => {
         status: row.status || 'Active',
         pendingPenalty: Number(row.pending_penalty || 0),
         closingAmount: row.closing_amount !== undefined ? Number(row.closing_amount) : (Number(row.current_principal || 0) + Number(row.pending_interest || 0) + Number(row.penalty || 0)),
-        totalPaid: row.total_paid !== undefined ? Number(row.total_paid) : (Number(row.interest_paid || 0) + Number(row.penalty_paid || 0))
+        totalPaid: row.total_paid !== undefined ? Number(row.total_paid) : (Number(row.interest_paid || 0) + Number(row.penalty_paid || 0)),
+        pendingInstallments: row.pending_installments !== undefined ? Number(row.pending_installments) : undefined
       }));
 
       setDues(formatted);
@@ -93,6 +94,9 @@ const DuesLedger: React.FC = () => {
       dueDaysSort
     );
   }, [dues, activeReport, selectedPartner, loanTypeFilter, searchName, startDate, endDate, dueDaysSort]);
+
+  // Pending Installments column: only with the HP LOANS filter, on the tabs that show Days
+  const showPendingInstallments = loanTypeFilter === 'HP' && activeReport !== 'NPA LIST';
 
   const totals = useMemo(() => {
     return FinanceCalculationEngine.computeDueListTotals(filteredDues);
@@ -395,6 +399,11 @@ const DuesLedger: React.FC = () => {
                     </th>
                   )}
 
+                  {/* HP LOANS filter (4 Dec 2026): installments still left to pay (overdue + upcoming) */}
+                  {showPendingInstallments && (
+                    <th className="px-1.5 py-1.5 border-r border-slate-200 text-center text-slate-800 bg-slate-50 text-[11px] min-[1600px]:text-[12px] font-black uppercase tracking-wide leading-tight align-bottom">Pending<br />Installments</th>
+                  )}
+
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-slate-100 font-sans tabular-nums text-[12px] min-[1500px]:text-[13px] min-[1600px]:text-[14px]">
@@ -468,6 +477,12 @@ const DuesLedger: React.FC = () => {
                       </td>
                     )}
 
+                    {showPendingInstallments && (
+                      <td className="px-1.5 py-1.5 align-top border-r border-slate-100 text-center text-slate-900 font-black whitespace-nowrap">
+                        {due.pendingInstallments ?? '—'}
+                      </td>
+                    )}
+
                   </tr>
                 ))}
                 
@@ -493,7 +508,7 @@ const DuesLedger: React.FC = () => {
                   {activeReport === 'NPA LIST' ? (
                     <td colSpan={1}></td>
                   ) : (
-                    <td colSpan={2}></td>
+                    <td colSpan={showPendingInstallments ? 3 : 2}></td>
                   )}
                 </tr>
               </tbody>
@@ -559,6 +574,9 @@ const DuesLedger: React.FC = () => {
                   {activeReport !== 'NPA LIST' && activeReport !== 'DUE DAYS' && (
                     <th className="p-1 border text-center print-nowrap">DAYS</th>
                   )}
+                  {showPendingInstallments && (
+                    <th className="p-1 border text-center print-nowrap">PENDING INST</th>
+                  )}
 
                   <th className="p-1 border text-left print-nowrap">CONTACT</th>
                 </tr>
@@ -613,6 +631,10 @@ const DuesLedger: React.FC = () => {
                       <td className="p-1 border text-center text-red-600 font-bold print-nowrap">{due.dueDays}</td>
                     )}
 
+                    {showPendingInstallments && (
+                      <td className="p-1 border text-center font-bold print-nowrap">{due.pendingInstallments ?? ''}</td>
+                    )}
+
                     <td className="p-1 border print-nowrap leading-tight" style={{ fontSize: '7.5px' }}>
                       {due.phone && <div><span className="font-semibold">B:</span> {due.phone}</div>}
                       {due.g1Phone && <div><span className="font-semibold">G1:</span> {due.g1Phone}</div>}
@@ -643,7 +665,7 @@ const DuesLedger: React.FC = () => {
                   {activeReport === 'NPA LIST' ? (
                     <td colSpan={2} className="p-1 border"></td>
                   ) : (
-                    <td colSpan={4} className="p-1 border"></td>
+                    <td colSpan={showPendingInstallments ? 5 : 4} className="p-1 border"></td>
                   )}
                 </tr>
               </tbody>

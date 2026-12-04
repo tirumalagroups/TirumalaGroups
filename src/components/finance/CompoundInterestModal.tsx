@@ -83,7 +83,7 @@ const CompoundInterestModal: React.FC<CompoundInterestModalProps> = ({
 
   // editable: the screen (Rate and Period are boxes); the print shows the values as text
   const reportContent = (editable: boolean) => (
-    <div className="p-8 bg-white text-slate-900 font-sans">
+    <div className="p-8 print:p-0 bg-white text-slate-900 font-sans">
       <div className="text-center border-b-2 border-slate-800 pb-4 mb-6">
         <h2 className="text-2xl font-black uppercase tracking-widest">Compound Interest Calculation Report</h2>
       </div>
@@ -194,7 +194,7 @@ const CompoundInterestModal: React.FC<CompoundInterestModalProps> = ({
         </div>
       </div>
 
-      <table className="w-full border-collapse border border-slate-300 text-sm">
+      <table className="ci-print-table w-full border-collapse border border-slate-300 text-sm">
         <thead>
           <tr className="bg-slate-100 uppercase text-xs font-black tracking-wider text-slate-700">
             <th className="border border-slate-300 p-2 text-center">Date</th>
@@ -291,6 +291,21 @@ const CompoundInterestModal: React.FC<CompoundInterestModalProps> = ({
         documentTitle={`Compound_Interest_${cdNumber}`}
       >
         {reportContent(false)}
+        {/* Paper only (4 Dec 2026): the shared finance print makes table text 8px, too small to read on A4.
+            This report's table prints at about the preview size. The preview on screen is not changed. */}
+        <style>{`
+          @media print {
+            .print-document table.ci-print-table th {
+              font-size: 11px !important;
+              padding: 4px 5px !important;
+            }
+            .print-document table.ci-print-table td {
+              font-size: 12px !important;
+              padding: 4px 5px !important;
+              white-space: nowrap !important;
+            }
+          }
+        `}</style>
       </FinancePrintPreview>
     </>
   );
