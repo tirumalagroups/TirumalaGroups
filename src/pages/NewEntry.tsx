@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useFormArrowNavigation } from '../hooks/useFormArrowNavigation';
-import Card from '../components/UI/Card';
 import Button from '../components/UI/Button';
 import Input from '../components/UI/Input';
 import SearchableSelect from '../components/UI/SearchableSelect';
@@ -1943,7 +1942,7 @@ const NewEntry: React.FC = () => {
   // Removed handleDeleteEmptyCompanies function - Clean Companies button removed per user request
 
   return (
-    <div className='min-h-screen flex flex-col w-full max-w-full'>
+    <div className='flex flex-col w-full max-w-full'>
       {/* Payment Mode Column Missing Alert */}
       {!paymentModeColumnStatus.exists && !paymentModeColumnStatus.checking && (
         <div className='bg-yellow-50 border-l-4 border-yellow-400 p-4 mb-2 mx-1'>
@@ -2004,9 +2003,10 @@ const NewEntry: React.FC = () => {
       )}
 
       {/* Header - Fixed at top */}
-      <div className='flex items-center justify-between p-1 bg-white border-b border-gray-200 flex-shrink-0'>
-        <div>
-          <div className='flex items-center gap-2 mb-1'>
+      {/* Compact header (4 Dec 2026): one row, so the whole entry form fits on the screen without scrolling */}
+      <div className='flex items-center justify-between px-1 py-0.5 bg-white border-b border-gray-200 flex-shrink-0'>
+        <div className='flex items-center gap-3 flex-wrap'>
+          <div className='flex items-center gap-2'>
             <h1 className='text-lg font-bold text-gray-900 flex items-center gap-2'>
               New Entry
               <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
@@ -2031,20 +2031,20 @@ const NewEntry: React.FC = () => {
           </p>
         </div>
         <div className='text-right'>
-          <div className='flex flex-col items-end gap-1'>
+          <div className='flex items-center gap-3'>
             <div className='flex items-center gap-3'>
-              <div>
-                <div className='text-xs text-gray-600'>Total Entries</div>
-                <div className='text-lg font-bold text-purple-600'>
+              <div className='flex items-baseline gap-1'>
+                <span className='text-xs text-gray-600'>Total Entries</span>
+                <span className='text-lg font-bold text-purple-600'>
                   {totalEntryCount.toLocaleString()}
-                </div>
+                </span>
               </div>
-              <div className='w-px h-6 bg-gray-300'></div>
-              <div>
-                <div className='text-xs text-gray-600'>Daily Entry #</div>
-                <div className='text-lg font-bold text-blue-600'>
+              <div className='w-px h-5 bg-gray-300'></div>
+              <div className='flex items-baseline gap-1'>
+                <span className='text-xs text-gray-600'>Daily Entry #</span>
+                <span className='text-lg font-bold text-blue-600'>
                   {currentDailyEntryNo}
-                </div>
+                </span>
               </div>
             </div>
             <div className='flex gap-1'>
@@ -2138,12 +2138,12 @@ const NewEntry: React.FC = () => {
       )}
 
       {/* Main Content - Stacked: Recent Transactions on Top, Form on Bottom */}
-      <div className='flex-1 p-2 w-full'>
-        <div className='w-full max-w-7xl mx-auto space-y-3'>
+      <div className='flex-1 px-2 pt-1.5 pb-0 w-full'>
+        <div className='w-full max-w-7xl mx-auto space-y-1.5'>
           {/* Recent Transactions Section */}
-          <div className='w-full space-y-2'>
+          <div className='w-full space-y-1.5'>
             {/* Totals Ribbon */}
-            <div className='flex gap-3 p-3 bg-white border border-gray-250 rounded shadow-sm text-sm font-bold uppercase items-center justify-between'>
+            <div className='flex gap-3 px-3 py-1 bg-white border border-gray-250 rounded shadow-sm text-sm font-bold uppercase items-center justify-between'>
               <div className='flex items-center gap-1'>Total Cr: <span className='text-green-750 font-mono'>{totalCredit.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span></div>
               <div className='w-px h-4 bg-gray-300'></div>
               <div className='flex items-center gap-1'>Total Dr: <span className='text-red-755 font-mono'>{totalDebit.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span></div>
@@ -2151,18 +2151,19 @@ const NewEntry: React.FC = () => {
               <div className='flex items-center gap-1'>Balance: <span className={`${netBalance >= 0 ? 'text-green-800' : 'text-red-800'} font-mono`}>{netBalance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span></div>
             </div>
 
-            <Card
-              title='Recent Transactions'
-              subtitle={`Entries for ${format(new Date(entry.date), 'dd-MMM-yyyy')} (LIFO)`}
-              className='bg-white border-gray-250 shadow-sm'
-            >
+            <div className='bg-white rounded-lg shadow-sm border border-gray-250'>
+              <div className='px-3 py-1 border-b border-gray-200 flex items-baseline gap-2'>
+                <h3 className='text-base font-semibold text-gray-900'>Recent Transactions</h3>
+                <p className='text-xs text-gray-500'>{`Entries for ${format(new Date(entry.date), 'dd-MMM-yyyy')} (LIFO)`}</p>
+              </div>
+              <div className='p-1.5'>
               {recentLoading ? (
-                <div className='text-center py-8'>
+                <div className='text-center py-3'>
                   <div className='animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto'></div>
                   <p className='mt-2 text-gray-600 font-medium text-base'>Loading transactions...</p>
                 </div>
               ) : !recentEntries || !Array.isArray(recentEntries) || recentEntries.length === 0 ? (
-                <div className='text-center py-8 text-gray-500'>
+                <div className='text-center py-3 text-gray-500'>
                   <div className='text-lg font-medium mb-2'>No transactions found for {format(new Date(entry.date), 'dd-MMM-yyyy')}</div>
                   <div className='text-sm'>Try selecting a different date or create a new entry for this date.</div>
                 </div>
@@ -2173,34 +2174,34 @@ const NewEntry: React.FC = () => {
                     <table className='fit-table fit-lg w-full divide-y divide-gray-200'>
                       <thead className='sticky top-0 bg-gray-50 z-10'>
                         <tr className='border-b border-gray-200'>
-                          <th className=' px-1.5 py-2 text-center font-semibold text-gray-700 text-[14px] leading-tight'>
+                          <th className=' px-1.5 py-1 text-center font-semibold text-gray-700 text-[14px] leading-tight'>
                             S.No
                           </th>
-                          <th className=' px-1.5 py-2 text-left font-semibold text-gray-700 text-[14px] leading-tight'>
+                          <th className=' px-1.5 py-1 text-left font-semibold text-gray-700 text-[14px] leading-tight'>
                             Date
                           </th>
-                          <th className=' px-1.5 py-2 text-left font-semibold text-gray-700 text-[14px] leading-tight'>
+                          <th className=' px-1.5 py-1 text-left font-semibold text-gray-700 text-[14px] leading-tight'>
                             Company
                           </th>
-                          <th className=' px-1.5 py-2 text-left font-semibold text-gray-700 text-[14px] leading-tight'>
+                          <th className=' px-1.5 py-1 text-left font-semibold text-gray-700 text-[14px] leading-tight'>
                             Account
                           </th>
-                          <th className=' px-1.5 py-2 text-left font-semibold text-gray-700 text-[14px] leading-tight'>
+                          <th className=' px-1.5 py-1 text-left font-semibold text-gray-700 text-[14px] leading-tight'>
                             Sub Account
                           </th>
-                          <th className=' px-1.5 py-2 text-left font-semibold text-gray-700 text-[14px] leading-tight'>
+                          <th className=' px-1.5 py-1 text-left font-semibold text-gray-700 text-[14px] leading-tight'>
                             Particulars
                           </th>
-                          <th className=' px-1.5 py-2 text-right font-semibold text-gray-700 text-[14px] leading-tight'>
+                          <th className=' px-1.5 py-1 text-right font-semibold text-gray-700 text-[14px] leading-tight'>
                             Credit
                           </th>
-                          <th className=' px-1.5 py-2 text-right font-semibold text-gray-700 text-[14px] leading-tight'>
+                          <th className=' px-1.5 py-1 text-right font-semibold text-gray-700 text-[14px] leading-tight'>
                             Debit
                           </th>
-                          <th className=' px-1.5 py-2 text-left font-semibold text-gray-700 text-[14px] leading-tight'>
+                          <th className=' px-1.5 py-1 text-left font-semibold text-gray-700 text-[14px] leading-tight'>
                             Payment Mode
                           </th>
-                          <th className=' px-1.5 py-2 text-left font-semibold text-gray-700 text-[14px] leading-tight'>
+                          <th className=' px-1.5 py-1 text-left font-semibold text-gray-700 text-[14px] leading-tight'>
                             Staff
                           </th>
                         </tr>
@@ -2213,8 +2214,8 @@ const NewEntry: React.FC = () => {
                               index % 2 === 0 ? 'bg-white' : 'bg-gray-25'
                             }`}
                           >
-                            <td className=' px-1.5 py-1.5 text-center font-medium text-gray-600'>{index + 1}</td>
-                            <td className=' px-1.5 py-1.5 font-medium text-gray-800 leading-tight'>
+                            <td className=' px-1.5 py-1 text-center font-medium text-gray-600'>{index + 1}</td>
+                            <td className=' px-1.5 py-1 font-medium text-gray-800 leading-tight'>
                               <div className='fit-nowrap'>{format(new Date(entry.c_date), 'dd-MMM-yy')}</div>
                               {entry.pending_sync && (
                                 <span className='inline-flex items-center text-[11px] font-bold text-amber-600 bg-amber-50 px-1 py-0.2 rounded border border-amber-200 animate-pulse'>
@@ -2222,35 +2223,35 @@ const NewEntry: React.FC = () => {
                                 </span>
                               )}
                             </td>
-                            <td className=' px-1.5 py-1.5 font-bold text-blue-600' title={entry.company_name}>
+                            <td className=' px-1.5 py-1 font-bold text-blue-600' title={entry.company_name}>
                               {entry.company_name}
                             </td>
-                            <td className=' px-1.5 py-1.5 font-medium text-gray-800' title={entry.acc_name?.replace(/\[DELETED\]\s*/g, '')}>
+                            <td className=' px-1.5 py-1 font-medium text-gray-800' title={entry.acc_name?.replace(/\[DELETED\]\s*/g, '')}>
                               {entry.acc_name?.replace(/\[DELETED\]\s*/g, '') || '-'}
                             </td>
-                            <td className=' px-1.5 py-1.5 font-medium text-gray-800' title={entry.sub_acc_name?.replace(/\[DELETED\]\s*/g, '')}>
+                            <td className=' px-1.5 py-1 font-medium text-gray-800' title={entry.sub_acc_name?.replace(/\[DELETED\]\s*/g, '')}>
                               {entry.sub_acc_name?.replace(/\[DELETED\]\s*/g, '') || '-'}
                             </td>
                             <td
-                              className=' px-1.5 py-1.5 font-medium text-gray-800'
+                              className=' px-1.5 py-1 font-medium text-gray-800'
                               title={entry.particulars?.replace(/\[DELETED\]\s*/g, '')}
                             >
                               {entry.particulars?.replace(/\[DELETED\]\s*/g, '') || '-'}
                             </td>
-                            <td className=' px-1.5 py-1.5 text-right font-semibold text-green-750 tabular-nums fit-nowrap'>
+                            <td className=' px-1.5 py-1 text-right font-semibold text-green-750 tabular-nums fit-nowrap'>
                               {entry.credit > 0
                                 ? `${entry.credit.toLocaleString()}`
                                 : '-'}
                             </td>
-                            <td className=' px-1.5 py-1.5 text-right font-semibold text-red-750 tabular-nums fit-nowrap'>
+                            <td className=' px-1.5 py-1 text-right font-semibold text-red-750 tabular-nums fit-nowrap'>
                               {entry.debit > 0
                                 ? `${entry.debit.toLocaleString()}`
                                 : '-'}
                             </td>
-                            <td className=' px-1.5 py-1.5 font-medium text-gray-800' title={entry.payment_mode || 'No payment mode'}>
+                            <td className=' px-1.5 py-1 font-medium text-gray-800' title={entry.payment_mode || 'No payment mode'}>
                               {entry.payment_mode && String(entry.payment_mode).trim() ? (entry.payment_mode === 'Online' ? 'Double' : entry.payment_mode === 'Bank Transfer' ? 'Bank' : String(entry.payment_mode).trim()) : '-'}
                             </td>
-                            <td className=' px-1.5 py-1.5 font-medium text-gray-800' title={entry.staff}>
+                            <td className=' px-1.5 py-1 font-medium text-gray-800' title={entry.staff}>
                               {entry.staff}
                             </td>
                           </tr>
@@ -2259,7 +2260,7 @@ const NewEntry: React.FC = () => {
                     </table>
                   </div>
                   {Array.isArray(recentEntries) && recentEntries.length > 4 && (
-                    <div className='px-4 py-2 border-t border-gray-200 bg-gray-50 flex justify-center'>
+                    <div className='px-4 py-0.5 border-t border-gray-200 bg-gray-50 flex justify-center'>
                       <button
                         type='button'
                         onClick={() => setShowAllRecent(!showAllRecent)}
@@ -2279,13 +2280,14 @@ const NewEntry: React.FC = () => {
                   )}
                 </div>
               )}
-            </Card>
+              </div>
+            </div>
           </div>
 
           {/* Entry Form */}
           <div className='w-full'>
-            <Card
-              className='p-3 bg-gradient-to-r from-green-50 to-emerald-50 border-green-200 shadow-lg'
+            <div
+              className='rounded-lg border p-2 bg-gradient-to-r from-green-50 to-emerald-50 border-green-200 shadow-lg'
             >
               <form ref={formRef} onSubmit={handleSubmit} className='space-y-2 text-xs' style={{ fontFamily: 'Times New Roman', fontSize: '12px' }}>
                 {/* Dual Entry Toggle */}
@@ -3146,7 +3148,7 @@ const NewEntry: React.FC = () => {
                   </Button>
                 </div>
               </form>
-            </Card>
+            </div>
           </div>
         </div>
       </div>
