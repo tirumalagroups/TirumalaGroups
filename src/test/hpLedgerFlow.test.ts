@@ -96,8 +96,24 @@ describe('HP loan: save, receipts, Day Book, Due List, edit, close', () => {
     expect(row).toMatchObject({
       loan_type: 'HP', current_principal: 90000, present_due: 13097.5, due_days: 6, is_npa: false,
       // close: 90,000 principal + 3,000 interest of installment 2 + 600 for 6 days used + 97.50 late
-      pending_interest: 3078, penalty: 19.5, closing_amount: 93697.5
+      pending_interest: 3078, penalty: 19.5, closing_amount: 93697.5,
+      // installment 1 was kept on the loan date: 9 of 10 still to pay (installment 2 overdue + 8 upcoming)
+      pending_installments: 9
     });
+  });
+
+  it('Due List Pending Installments (4 Dec 2026): 8 after installment 2 is paid, 9 while it is only part paid, 0 once closed', async () => {
+    const loan = await newLoan();
+    expect((await receipt(loan.id, '2026-12-01', 5000, 'RC201')).success).toBe(true);
+    let row = (await supabaseFinance.getDuesLedgerSummary('2026-12-02', [loan.id])).dues.find((d: any) => d.id === loan.id);
+    expect(row.pending_installments).toBe(9); // part paid still counts as pending
+    expect((await receipt(loan.id, '2026-12-01', 8000, 'RC202')).success).toBe(true);
+    row = (await supabaseFinance.getDuesLedgerSummary('2026-12-02', [loan.id])).dues.find((d: any) => d.id === loan.id);
+    expect(row.pending_installments).toBe(8);
+    const left = row.closing_amount;
+    expect((await receipt(loan.id, '2026-12-02', left, 'RC203', 'close')).success).toBe(true);
+    row = (await supabaseFinance.getDuesLedgerSummary('2026-12-03', [loan.id])).dues.find((d: any) => d.id === loan.id);
+    expect(row.pending_installments).toBe(0);
   });
 
   it('close on 20 Dec after installment 2 paid on time: 81,900; loan Closed; Day Book 80,000 + 1,900', async () => {

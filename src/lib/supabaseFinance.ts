@@ -5036,7 +5036,8 @@ class SupabaseFinance {
             closing_amount: dueItem.closingAmount ?? (dueItem.currentPrincipal + dueItem.pendingInterest + dueItem.penalty),
             total_paid: dueItem.totalPaid ?? (dueItem.interestPaid + dueItem.penaltyPaid),
             pending_penalty: dueItem.pendingPenalty ?? dueItem.penalty,
-            ...(dueItem.principalPaid !== undefined ? { principal_paid: dueItem.principalPaid } : {})
+            ...(dueItem.principalPaid !== undefined ? { principal_paid: dueItem.principalPaid } : {}),
+            ...(dueItem.pendingInstallments !== undefined ? { pending_installments: dueItem.pendingInstallments } : {})
           };
         });
       }

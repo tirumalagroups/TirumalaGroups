@@ -2168,7 +2168,8 @@ const NewEntry: React.FC = () => {
                 </div>
               ) : (
                 <div className='w-full border border-gray-200 rounded-lg shadow-sm bg-white'>
-                  <div className='max-h-96 overflow-y-auto custom-scrollbar'>
+                  {/* No inner scroll box (4 Dec 2026): the table grows with the page, only the page scrolls */}
+                  <div>
                     <table className='fit-table fit-lg w-full divide-y divide-gray-200'>
                       <thead className='sticky top-0 bg-gray-50 z-10'>
                         <tr className='border-b border-gray-200'>

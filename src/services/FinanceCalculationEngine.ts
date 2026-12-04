@@ -83,6 +83,8 @@ export interface OverdueDueItem {
   closingAmount?: number;
   totalPaid?: number;
   pendingPenalty?: number;
+  /** HP only: installments not yet paid in full (overdue + upcoming); 0 when the loan is closed */
+  pendingInstallments?: number;
 }
 
 export function naturalSortLoanId(idA: string, idB: string): number {
@@ -507,6 +509,7 @@ export class FinanceCalculationEngine {
       closingAmount: active ? pos.totalForClose : 0,
       totalPaid: Number((pos.principalPaid + interestPaid + pos.penaltyPaid).toFixed(2)),
       pendingPenalty: active ? pos.penaltyDue : 0,
+      pendingInstallments: active ? Math.max(0, pos.installmentsTotal - pos.installmentsPaid) : 0,
       principalPaid: pos.principalPaid
     };
   }

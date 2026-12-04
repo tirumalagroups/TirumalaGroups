@@ -13,6 +13,7 @@ import ModeLabel from '../components/UI/ModeLabel';
 import { format } from 'date-fns';
 import { getTableName } from '../lib/tableNames';
 import { getSharedPrintStyles } from '../utils/print';
+import { deletedOnDay } from '../utils/dateUtils';
 import { useBook } from '../contexts/BookContext';
 import {
   FileText,
@@ -99,11 +100,27 @@ const ApproveRecords: React.FC = () => {
   const [viewDraft, setViewDraft] = useState<any | null>(null);
   const [showCalendar, setShowCalendar] = useState(false);
 
-  // Derive unique sorted dates containing pending records
+  // Deletes still waiting for approval, each on the day it was deleted (4 Dec 2026)
+  const waitingDeletes = useMemo(
+    () => deletedEntries.filter(d => !isApprovedStatus(d.approved) && d.approved !== 'rejected'),
+    [deletedEntries]
+  );
+
+  // Red dots in the calendar: a pending entry or a waiting delete on that day.
+  // When everything on a day is approved / rejected, the day drops out and its dot goes off.
+  const calendarEntries = useMemo(
+    () => [
+      ...allPendingEntries,
+      ...waitingDeletes.map(d => ({ c_date: deletedOnDay(d) })),
+    ],
+    [allPendingEntries, waitingDeletes]
+  );
+
+  // Derive unique sorted dates containing pending records or waiting deletes (Previous / Next move through these)
   const pendingDates = useMemo(() => {
-    const dates = [...new Set(allPendingEntries.map(e => e.c_date).filter(Boolean))];
+    const dates = [...new Set(calendarEntries.map(e => e.c_date).filter(Boolean))] as string[];
     return dates.sort();
-  }, [allPendingEntries]);
+  }, [calendarEntries]);
 
   const handleDatePickerChange = (date: string) => {
     setFilters(prev => ({
@@ -113,7 +130,9 @@ const ApproveRecords: React.FC = () => {
   };
 
   // Default filter date to the latest pending date if current date is not in pendingDates
+  // (waits until loading has finished, so the waiting deletes are counted too)
   useEffect(() => {
+    if (loading) return;
     if (pendingDates.length > 0) {
       if (!filters.date || !pendingDates.includes(filters.date)) {
         const latestDate = pendingDates[pendingDates.length - 1];
@@ -124,7 +143,7 @@ const ApproveRecords: React.FC = () => {
         setFilters(prev => ({ ...prev, date: format(new Date(), 'yyyy-MM-dd') }));
       }
     }
-  }, [pendingDates]);
+  }, [pendingDates, loading]);
 
   // Pending entries for the selected date
   const pendingEntriesForDate = useMemo(() => {
@@ -389,9 +408,10 @@ const ApproveRecords: React.FC = () => {
     }
     setFilteredApprovedEntries(approved);
 
-    // 3. Deleted records: every delete still waiting for approval, whatever date is picked
-    //    (the date above only moves through days with pending entries, so a date filter hid them)
+    // 3. Deleted records: by the day the entry was deleted (the selected date), as on the Deleted Records page.
+    //    Days with a waiting delete have a red dot and are in Previous / Next, so none is hidden.
     let del = [...deletedEntries];
+    if (filters.date) del = del.filter(d => deletedOnDay(d) === filters.date);
     if (filters.company) del = del.filter(d => d.company_name === filters.company);
     if (filters.mainAccount) del = del.filter(d => d.acc_name === filters.mainAccount);
     if (filters.subAccount) del = del.filter(d => d.sub_acc_name === filters.subAccount);
@@ -438,7 +458,10 @@ const ApproveRecords: React.FC = () => {
     // Calculate deleted records summary
     let deletedFiltered = [...deletedEntries];
     
-    // Same filters as the list above: all dates, company / account / staff if chosen
+    // Same filters as the list above: the selected date (day deleted), company / account / staff if chosen
+    if (filters.date) {
+      deletedFiltered = deletedFiltered.filter(d => deletedOnDay(d) === filters.date);
+    }
     if (filters.company) {
       deletedFiltered = deletedFiltered.filter(d => d.company_name === filters.company);
     }
@@ -1496,7 +1519,7 @@ const ApproveRecords: React.FC = () => {
                 </button>
                 {showCalendar && (
                   <CustomCalendar
-                    entries={allPendingEntries}
+                    entries={calendarEntries}
                     onDateSelect={(date) => {
                       handleDatePickerChange(date);
                       setShowCalendar(false);
@@ -2045,7 +2068,7 @@ const ApproveRecords: React.FC = () => {
 
       {/* Deleted Records Approval */}
       {!loading && (
-        <Card title='Deleted Records' subtitle={`${filteredDeletedEntries.length} delete request${filteredDeletedEntries.length === 1 ? '' : 's'} waiting for approval (all dates), out of ${deletedSummary.totalRecords} deleted records`}>
+        <Card title='Deleted Records' subtitle={`Showing ${filteredDeletedEntries.length} of ${deletedSummary.totalRecords} deleted records`}>
           <div className='mb-4 flex gap-2'>
             <Button
               variant='secondary'
