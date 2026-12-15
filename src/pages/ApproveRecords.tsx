@@ -1,5 +1,5 @@
 import LoadMoreBar, { LOAD_STEP } from '../components/UI/LoadMoreBar';
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Card from '../components/UI/Card';
 import Button from '../components/UI/Button';
 import Input from '../components/UI/Input';
@@ -87,6 +87,8 @@ const ApproveRecords: React.FC = () => {
   const [filteredApprovedEntries, setFilteredApprovedEntries] = useState<any[]>([]);
   const [deletedEntries, setDeletedEntries] = useState<any[]>([]);
   const [filteredDeletedEntries, setFilteredDeletedEntries] = useState<any[]>([]);
+  // Approved deletes of the selected day (12 Dec 2026): shown in the Approved Records table as "Delete Approved"
+  const [filteredApprovedDeleted, setFilteredApprovedDeleted] = useState<any[]>([]);
   const [selectedEntries, setSelectedEntries] = useState<Set<string>>(
     new Set()
   );
@@ -131,8 +133,12 @@ const ApproveRecords: React.FC = () => {
 
   // Default filter date to the latest pending date if current date is not in pendingDates
   // (waits until loading has finished, so the waiting deletes are counted too)
+  const lastPendingDatesKey = useRef<string | null>(null);
   useEffect(() => {
     if (loading) return;
+    const key = pendingDates.join(',');
+    if (lastPendingDatesKey.current === key) return;
+    lastPendingDatesKey.current = key;
     if (pendingDates.length > 0) {
       if (!filters.date || !pendingDates.includes(filters.date)) {
         const latestDate = pendingDates[pendingDates.length - 1];
@@ -427,6 +433,7 @@ const ApproveRecords: React.FC = () => {
       return !isApprovedStatus(d.approved) && d.approved !== 'rejected';
     });
     setFilteredDeletedEntries(pendingDeleted);
+    setFilteredApprovedDeleted(del.filter(d => isApprovedStatus(d.approved)).map(d => ({ ...d, _deletedApproved: true })));
 
     const totalDeleted = del.length;
     const approvedDeleted = del.filter(d => isApprovedStatus(d.approved)).length;
@@ -638,6 +645,40 @@ const ApproveRecords: React.FC = () => {
     }
   };
 
+
+  // Cancel Approve on an approved delete (12 Dec 2026): it goes back to waiting in Deleted Records
+  const handleCancelDeletedApprove = async (id: string) => {
+    if (currentBook?.is_locked) {
+      toast.error('This Book is Locked (Read Only). Writing/Editing/Deletion is blocked.');
+      return;
+    }
+    try {
+      setLoading(true);
+      const { error } = await supabase
+        .from(getTableName('deleted_cash_book'))
+        .update({ approved: false })
+        .eq('id', id);
+      if (error) throw error;
+      try {
+        const deletedRecordsStr = localStorage.getItem('deleted_records');
+        if (deletedRecordsStr) {
+          const deletedRecords = JSON.parse(deletedRecordsStr);
+          localStorage.setItem('deleted_records', JSON.stringify(
+            deletedRecords.map((record: any) => (record.id === id ? { ...record, approved: false } : record))
+          ));
+        }
+      } catch { /* local copy only */ }
+      toast.success('Delete approval cancelled: it is waiting for approval again');
+      await loadEntries();
+      localStorage.setItem('dashboard-refresh', Date.now().toString());
+      window.dispatchEvent(new CustomEvent('dashboard-refresh'));
+    } catch (e) {
+      console.error('Cancel delete approval error:', e);
+      toast.error('Failed to cancel the delete approval');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   // Deleted records approve/reject handlers
   const handleDeletedApprove = async (id: string) => {
@@ -1382,8 +1423,10 @@ const ApproveRecords: React.FC = () => {
     return filteredEntries.slice(0, visibleCount);
   };
 
+  // Approved Records table rows: approved entries, then approved deletes of the same day
+  const approvedTableRows = [...filteredApprovedEntries, ...filteredApprovedDeleted];
   const getApprovedPageEntries = () => {
-    return filteredApprovedEntries.slice(0, approvedVisible);
+    return approvedTableRows.slice(0, approvedVisible);
   };
 
 
@@ -1923,7 +1966,7 @@ const ApproveRecords: React.FC = () => {
       {!loading && (
         <Card
           title='Approved Records'
-          subtitle={`Showing ${getApprovedPageEntries().length} of ${filteredApprovedEntries.length} records`}
+          subtitle={`Showing ${getApprovedPageEntries().length} of ${approvedTableRows.length} records`}
         >
           <div className='overflow-x-auto'>
             <table className='fit-table' data-no-load-more>
@@ -1980,9 +2023,11 @@ const ApproveRecords: React.FC = () => {
                 ) : (
                   getApprovedPageEntries().map((entry, index) => (
                     <tr
-                      key={entry.id}
+                      key={entry._deletedApproved ? `deleted-${entry.id}` : entry.id}
                       className={`border-b transition-colors cursor-pointer ${
-                        index % 2 === 0 ? 'bg-white hover:bg-gray-50' : 'bg-gray-25 hover:bg-gray-50'
+                        entry._deletedApproved
+                          ? 'bg-red-50 hover:bg-red-100'
+                          : index % 2 === 0 ? 'bg-white hover:bg-gray-50' : 'bg-gray-25 hover:bg-gray-50'
                       }`}
                       onDoubleClick={() => {
                         setViewEntry(entry);
@@ -2019,14 +2064,20 @@ const ApproveRecords: React.FC = () => {
                       </td>
                       <td className='px-3 py-2'>{entry.staff}</td>
                       <td className='px-3 py-2'>{entry.users}</td>
-                      <td className='px-3 py-2'>
+                      <td className='px-3 py-2' title={entry._deletedApproved && entry.deleted_at ? `Deleted ${format(new Date(entry.deleted_at), 'dd/MM/yyyy hh:mm a')}${entry.deleted_by ? ` by ${entry.deleted_by}` : ''}` : undefined}>
                         <span className='fit-nowrap'>{format(new Date(entry.c_date), 'dd/MM/yyyy')}</span>{' '}
-                        <span className='fit-nowrap'>{format(new Date(entry.entry_time), 'hh:mm:ss a')}</span>
+                        <span className='fit-nowrap'>{entry.entry_time && !isNaN(new Date(entry.entry_time).getTime()) ? format(new Date(entry.entry_time), 'hh:mm:ss a') : ''}</span>
                       </td>
                       <td className='px-3 py-2'>
-                        <span className='inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800 border border-green-200'>
-                          ✅ Approved
-                        </span>
+                        {entry._deletedApproved ? (
+                          <span className='inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-red-100 text-red-800 border border-red-200 fit-nowrap'>
+                            🗑️ Delete Approved
+                          </span>
+                        ) : (
+                          <span className='inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800 border border-green-200'>
+                            ✅ Approved
+                          </span>
+                        )}
                       </td>
                       <td className='px-3 py-2'>
                         <div className='flex gap-1.5'>
@@ -2047,7 +2098,8 @@ const ApproveRecords: React.FC = () => {
                             variant='secondary'
                             onClick={(e) => {
                               e.stopPropagation();
-                              handleCancelDirectApprove(entry.id);
+                              if (entry._deletedApproved) handleCancelDeletedApprove(entry.id);
+                              else handleCancelDirectApprove(entry.id);
                             }}
                             className='text-xs px-2 py-1'
                           >
@@ -2062,7 +2114,7 @@ const ApproveRecords: React.FC = () => {
             </table>
           </div>
 
-          <LoadMoreBar shown={getApprovedPageEntries().length} total={filteredApprovedEntries.length} onMore={() => setApprovedVisible(v => v + LOAD_STEP)} onRefresh={() => setApprovedVisible(LOAD_STEP)} />
+          <LoadMoreBar shown={getApprovedPageEntries().length} total={approvedTableRows.length} onMore={() => setApprovedVisible(v => v + LOAD_STEP)} onRefresh={() => setApprovedVisible(LOAD_STEP)} />
         </Card>
       )}
 
@@ -2236,6 +2288,11 @@ const ApproveRecords: React.FC = () => {
             <div className='flex items-center justify-between mb-3'>
               <div className='flex items-center gap-2'>
                 <h3 className='text-lg font-semibold'>Entry Details</h3>
+                {viewEntry._deletedApproved && (
+                  <span className='inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-800 border border-red-200'>
+                    🗑️ Deleted Entry (Delete Approved)
+                  </span>
+                )}
                 {(viewEntry.edited === true || viewEntry.edited === 'true') && (
                   <span className='inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-pink-100 text-pink-800 border border-pink-200 animate-pulse'>
                     ✏️ Edited Record
@@ -2258,7 +2315,7 @@ const ApproveRecords: React.FC = () => {
               {!viewEditing ? (
                 <>
                   <Button variant='secondary' onClick={() => setViewOpen(false)}>Close</Button>
-                  {!currentBook?.is_locked && (
+                  {!currentBook?.is_locked && !viewEntry._deletedApproved && (
                     <Button onClick={() => setViewEditing(true)}>Edit</Button>
                   )}
                 </>

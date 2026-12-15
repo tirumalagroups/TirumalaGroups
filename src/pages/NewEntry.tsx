@@ -352,77 +352,8 @@ const NewEntry: React.FC = () => {
     }
   }, [dualEntry.quantityChecked, dualEntryEnabled]);
 
-  // Auto-fill dual entry quantities when dual entry is enabled or main quantities change
-  useEffect(() => {
-    if (!entry.saleQ) {
-      dualSaleQManuallyEdited.current = false;
-    }
-    if (!entry.purchaseQ) {
-      dualPurchaseQManuallyEdited.current = false;
-    }
-
-    if (!dualEntryEnabled) return;
-
-    if (entry.saleQ) {
-      if (!dualSaleQManuallyEdited.current) {
-        setDualEntry(prev => ({
-          ...prev,
-          purchaseQ: entry.saleQ,
-          saleQ: ''
-        }));
-      }
-    } else if (entry.purchaseQ) {
-      if (!dualPurchaseQManuallyEdited.current) {
-        setDualEntry(prev => ({
-          ...prev,
-          saleQ: entry.purchaseQ,
-          purchaseQ: ''
-        }));
-      }
-    } else {
-      setDualEntry(prev => ({
-        ...prev,
-        saleQ: '',
-        purchaseQ: ''
-      }));
-    }
-  }, [dualEntryEnabled, entry.saleQ, entry.purchaseQ]);
-
-  // Auto-fill dual entry when dual entry is enabled or main amounts change
-  useEffect(() => {
-    if (!entry.credit) {
-      dualDebitManuallyEdited.current = false;
-    }
-    if (!entry.debit) {
-      dualCreditManuallyEdited.current = false;
-    }
-
-    if (!dualEntryEnabled) return;
-
-    if (entry.credit) {
-      if (!dualDebitManuallyEdited.current) {
-        setDualEntry(prev => ({
-          ...prev,
-          debit: entry.credit,
-          credit: ''
-        }));
-      }
-    } else if (entry.debit) {
-      if (!dualCreditManuallyEdited.current) {
-        setDualEntry(prev => ({
-          ...prev,
-          credit: entry.debit,
-          debit: ''
-        }));
-      }
-    } else {
-      setDualEntry(prev => ({
-        ...prev,
-        credit: '',
-        debit: ''
-      }));
-    }
-  }, [dualEntryEnabled, entry.credit, entry.debit]);
+  // Dual Entry (12 Dec 2026): nothing is copied from the main entry any more. The dual Credit, Debit and
+  // Quantity boxes start empty and are not locked by the main entry; the user types them.
 
 
   // CSV Upload states
@@ -833,23 +764,11 @@ const NewEntry: React.FC = () => {
         return;
       }
 
-      // Validate opposite side only
-      if (mainCredit > 0 && dualCredit > 0) {
-        toast.error('Dual Entry amount must be on the opposite side (Debit) of Main Entry.');
+      if (dualCredit > 0 && dualDebit > 0) {
+        toast.error('Enter either Credit or Debit in Dual Entry, not both.');
         return;
       }
-      if (mainDebit > 0 && dualDebit > 0) {
-        toast.error('Dual Entry amount must be on the opposite side (Credit) of Main Entry.');
-        return;
-      }
-      if (mainCredit > 0 && dualDebit === 0) {
-        toast.error('Dual Entry must have a Debit amount since Main Entry is Credit.');
-        return;
-      }
-      if (mainDebit > 0 && dualCredit === 0) {
-        toast.error('Dual Entry must have a Credit amount since Main Entry is Debit.');
-        return;
-      }
+      // (12 Dec 2026) No "opposite side" rule any more: the dual amounts are typed by the user, on either side.
 
       // Validate quantity details in dual entry
       if (dualEntry.quantityChecked) {
@@ -2938,7 +2857,7 @@ const NewEntry: React.FC = () => {
                             dualCreditManuallyEdited.current = false;
                           }
                         }}
-                        disabled={!!entry.credit || !!dualEntry.debit || (!entry.credit && !entry.debit)}
+                        disabled={!!dualEntry.debit}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') {
                             e.preventDefault();
@@ -2969,7 +2888,7 @@ const NewEntry: React.FC = () => {
                             dualDebitManuallyEdited.current = false;
                           }
                         }}
-                        disabled={!!entry.debit || !!dualEntry.credit || (!entry.credit && !entry.debit)}
+                        disabled={!!dualEntry.credit}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') {
                             e.preventDefault();
@@ -3032,7 +2951,7 @@ const NewEntry: React.FC = () => {
                                 dualPurchaseQManuallyEdited.current = false;
                               }
                             }}
-                            disabled={!entry.purchaseQ}
+                            disabled={!!dualEntry.purchaseQ}
                             placeholder='0'
                             type='number'
                             min='0'
@@ -3056,7 +2975,7 @@ const NewEntry: React.FC = () => {
                                 dualSaleQManuallyEdited.current = false;
                               }
                             }}
-                            disabled={!entry.saleQ}
+                            disabled={!!dualEntry.saleQ}
                             placeholder='0'
                             type='number'
                             min='0'
