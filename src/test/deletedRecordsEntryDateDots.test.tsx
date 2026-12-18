@@ -1,6 +1,6 @@
 /**
- * Deleted Records calendar (4 Dec 2026): a red dot only on days that still have a delete WAITING for
- * approval (the day it was deleted, local time). Approved deletes do not keep a dot.
+ * Deleted Records calendar (17 Dec 2026, this page only): a red dot on the ENTRY DATE of every deleted
+ * entry, whether the delete is approved or still waiting. Picking a date lists the entries of that date.
  */
 import { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
@@ -44,15 +44,19 @@ const settle = async (ms = 100) => { await act(async () => { await new Promise(r
 // days inside the month the calendar opens on (this month), at local noon
 const first = startOfMonth(new Date());
 const dayAt = (n: number) => { const d = addDays(first, n); d.setHours(12, 0, 0, 0); return d; };
-const rec = (id: string, d: Date, approved: any) => ({
-  id, sno: 1, c_date: format(d, 'yyyy-MM-dd'), company_name: 'BR AND BVT A/C', acc_name: 'EXPENCES A/C', sub_acc_name: '',
+const rec = (id: string, entry: Date, deleted: Date, approved: any) => ({
+  id, sno: 1, c_date: format(entry, 'yyyy-MM-dd'), company_name: 'BR AND BVT A/C', acc_name: 'EXPENCES A/C', sub_acc_name: '',
   particulars: `DEL ${id}`, credit: 1, debit: 0, staff: 'D A/C', users: 'MADHAV 1', approved, edited: false,
-  deleted_by: 'MADHAV 1', deleted_at: d.toISOString(),
+  deleted_by: 'MADHAV 1', deleted_at: deleted.toISOString(),
 });
 
-describe('Deleted Records: red dots only for deletes waiting for approval', () => {
+describe('Deleted Records: red dots on the entry date, approved or not', () => {
   beforeEach(async () => {
-    fake.deleted = [rec('w1', dayAt(1), false), rec('a1', dayAt(2), true), rec('w2', dayAt(3), null)];
+    fake.deleted = [
+      rec('e1', dayAt(1), dayAt(5), false),  // entry day 1, deleted day 5, waiting
+      rec('e2', dayAt(2), dayAt(5), true),   // entry day 2, deleted day 5, approved
+      rec('e3', dayAt(3), dayAt(3), null),   // entry day 3, deleted the same day, no status yet
+    ];
     container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);
@@ -61,18 +65,40 @@ describe('Deleted Records: red dots only for deletes waiting for approval', () =
   });
   afterEach(async () => { await act(async () => root.unmount()); container.remove(); });
 
-  it('dots on the waiting days only', async () => {
+  const openCalendar = async () => {
     const input = container.querySelector('input[placeholder="Select date..."]') as HTMLInputElement;
     await act(async () => { input.click(); });
     await settle();
-    expect(container.textContent).toContain('Delete waiting for approval');
-    const cell = (d: Date) =>
-      Array.from(container.querySelectorAll('.calendar-container button'))
-        .find(b => (b.textContent || '').trim() === String(d.getDate()) && !b.className.includes('text-gray-300')) as HTMLElement;
-    const hasDot = (d: Date) => !!cell(d).querySelector('.rounded-full');
+  };
+  const cell = (d: Date) =>
+    Array.from(container.querySelectorAll('.calendar-container button'))
+      .find(b => (b.textContent || '').trim() === String(d.getDate()) && !b.className.includes('text-gray-300')) as HTMLElement;
+  const hasDot = (d: Date) => !!cell(d).querySelector('.rounded-full');
+  const listed = () => Array.from(container.querySelectorAll('tbody tr')).map(tr => tr.textContent || '').join(' | ');
+
+  it('dots on every entry date with a delete, approved or waiting, and not on the delete day', async () => {
+    await openCalendar();
+    expect(container.textContent).toContain('Entries deleted from this date');
     expect(hasDot(dayAt(1))).toBe(true);   // waiting
-    expect(hasDot(dayAt(2))).toBe(false);  // already approved
-    expect(hasDot(dayAt(3))).toBe(true);   // waiting (no status yet)
+    expect(hasDot(dayAt(2))).toBe(true);   // approved: still a dot
+    expect(hasDot(dayAt(3))).toBe(true);   // no status yet
     expect(hasDot(dayAt(4))).toBe(false);  // nothing deleted
+    expect(hasDot(dayAt(5))).toBe(false);  // only the day of the delete, not an entry date
+  });
+
+  it('today is light blue, not red', async () => {
+    await openCalendar();
+    const t = cell(new Date());
+    expect(t.className).toContain('bg-blue-100');
+    expect(t.className).not.toMatch(/(^|\s)bg-red-\d/);  // hover:bg-red-100 is fine
+  });
+
+  it('picking a date lists the deleted entries of that entry date', async () => {
+    await openCalendar();
+    await act(async () => { cell(dayAt(2)).click(); });
+    await settle();
+    expect(listed()).toContain('DEL e2');
+    expect(listed()).not.toContain('DEL e1');
+    expect(listed()).not.toContain('DEL e3');
   });
 });

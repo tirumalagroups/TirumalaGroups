@@ -1962,162 +1962,6 @@ const ApproveRecords: React.FC = () => {
         </Card>
       )}
 
-      {/* Approved Records Table */}
-      {!loading && (
-        <Card
-          title='Approved Records'
-          subtitle={`Showing ${getApprovedPageEntries().length} of ${approvedTableRows.length} records`}
-        >
-          <div className='overflow-x-auto'>
-            <table className='fit-table' data-no-load-more>
-              <thead className='bg-gray-50 border-b border-gray-200'>
-                <tr>
-                  <th className='px-3 py-2 text-left font-medium text-gray-700'>
-                    S.No
-                  </th>
-                  <th className='px-3 py-2 text-left font-medium text-gray-700'>
-                    Date
-                  </th>
-                  <th className='px-3 py-2 text-left font-medium text-gray-700'>
-                    Company
-                  </th>
-                  <th className='px-3 py-2 text-left font-medium text-gray-700'>
-                    Account
-                  </th>
-                  <th className='px-3 py-2 text-left font-medium text-gray-700'>
-                    Sub Account
-                  </th>
-                  <th className='px-3 py-2 text-left font-medium text-gray-700'>
-                    Particulars
-                  </th>
-                  <th className='px-3 py-2 text-right font-medium text-gray-700'>
-                    Credit
-                  </th>
-                  <th className='px-3 py-2 text-right font-medium text-gray-700'>
-                    Debit
-                  </th>
-                  <th className='px-3 py-2 text-left font-medium text-gray-700'>
-                    Staff
-                  </th>
-                  <th className='px-3 py-2 text-left font-medium text-gray-700'>
-                    User
-                  </th>
-                  <th className='px-3 py-2 text-left font-medium text-gray-700'>
-                    Entry Date & Time
-                  </th>
-                  <th className='px-3 py-2 text-left font-medium text-gray-700'>
-                    Status
-                  </th>
-                  <th className='px-3 py-2 text-left font-medium text-gray-700'>
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {getApprovedPageEntries().length === 0 ? (
-                  <tr>
-                    <td colSpan={13} className='text-center py-8 text-gray-500'>
-                      No approved records found matching the selected filters.
-                    </td>
-                  </tr>
-                ) : (
-                  getApprovedPageEntries().map((entry, index) => (
-                    <tr
-                      key={entry._deletedApproved ? `deleted-${entry.id}` : entry.id}
-                      className={`border-b transition-colors cursor-pointer ${
-                        entry._deletedApproved
-                          ? 'bg-red-50 hover:bg-red-100'
-                          : index % 2 === 0 ? 'bg-white hover:bg-gray-50' : 'bg-gray-25 hover:bg-gray-50'
-                      }`}
-                      onDoubleClick={() => {
-                        setViewEntry(entry);
-                        setViewDraft({ ...entry });
-                        setViewEditing(false);
-                        setViewOpen(true);
-                      }}
-                      title="Double click to view details"
-                    >
-                      <td className='px-3 py-2 font-medium'>{index + 1}</td>
-                      <td className='px-3 py-2 fit-nowrap'>
-                        {format(new Date(entry.c_date), 'dd/MM/yyyy')}
-                      </td>
-                      <td className='px-3 py-2 font-medium text-blue-600 fit-name'>
-                        {entry.company_name}
-                      </td>
-                      <td className='px-3 py-2'>{entry.acc_name}</td>
-                      <td className='px-3 py-2'>{entry.sub_acc_name || '-'}</td>
-                      <td
-                        className='px-3 py-2 fit-particulars'
-                        title={entry.particulars}
-                      >
-                        {entry.particulars}
-                      </td>
-                      <td className='px-3 py-2 text-right font-medium text-green-600 fit-nowrap'>
-                        {entry.credit > 0
-                          ? `${entry.credit.toLocaleString()}`
-                          : '-'}
-                      </td>
-                      <td className='px-3 py-2 text-right font-medium text-red-600 fit-nowrap'>
-                        {entry.debit > 0
-                          ? `${entry.debit.toLocaleString()}`
-                          : '-'}
-                      </td>
-                      <td className='px-3 py-2'>{entry.staff}</td>
-                      <td className='px-3 py-2'>{entry.users}</td>
-                      <td className='px-3 py-2' title={entry._deletedApproved && entry.deleted_at ? `Deleted ${format(new Date(entry.deleted_at), 'dd/MM/yyyy hh:mm a')}${entry.deleted_by ? ` by ${entry.deleted_by}` : ''}` : undefined}>
-                        <span className='fit-nowrap'>{format(new Date(entry.c_date), 'dd/MM/yyyy')}</span>{' '}
-                        <span className='fit-nowrap'>{entry.entry_time && !isNaN(new Date(entry.entry_time).getTime()) ? format(new Date(entry.entry_time), 'hh:mm:ss a') : ''}</span>
-                      </td>
-                      <td className='px-3 py-2'>
-                        {entry._deletedApproved ? (
-                          <span className='inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-red-100 text-red-800 border border-red-200 fit-nowrap'>
-                            🗑️ Delete Approved
-                          </span>
-                        ) : (
-                          <span className='inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800 border border-green-200'>
-                            ✅ Approved
-                          </span>
-                        )}
-                      </td>
-                      <td className='px-3 py-2'>
-                        <div className='flex gap-1.5'>
-                          <Button
-                            variant='secondary'
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setViewEntry(entry);
-                              setViewDraft({ ...entry });
-                              setViewEditing(false);
-                              setViewOpen(true);
-                            }}
-                            className='text-xs px-2 py-1'
-                          >
-                            View
-                          </Button>
-                          <Button
-                            variant='secondary'
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (entry._deletedApproved) handleCancelDeletedApprove(entry.id);
-                              else handleCancelDirectApprove(entry.id);
-                            }}
-                            className='text-xs px-2 py-1'
-                          >
-                            Cancel Approve
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          <LoadMoreBar shown={getApprovedPageEntries().length} total={approvedTableRows.length} onMore={() => setApprovedVisible(v => v + LOAD_STEP)} onRefresh={() => setApprovedVisible(LOAD_STEP)} />
-        </Card>
-      )}
-
       {/* Deleted Records Approval */}
       {!loading && (
         <Card title='Deleted Records' subtitle={`Showing ${filteredDeletedEntries.length} of ${deletedSummary.totalRecords} deleted records`}>
@@ -2281,6 +2125,161 @@ const ApproveRecords: React.FC = () => {
           </div>
         </Card>
       )}
+      {/* Approved Records Table */}
+      {!loading && (
+        <Card
+          title='Approved Records'
+          subtitle={`Showing ${getApprovedPageEntries().length} of ${approvedTableRows.length} records`}
+        >
+          <div className='overflow-x-auto'>
+            <table className='fit-table' data-no-load-more>
+              <thead className='bg-gray-50 border-b border-gray-200'>
+                <tr>
+                  <th className='px-3 py-2 text-left font-medium text-gray-700'>
+                    S.No
+                  </th>
+                  <th className='px-3 py-2 text-left font-medium text-gray-700'>
+                    Date
+                  </th>
+                  <th className='px-3 py-2 text-left font-medium text-gray-700'>
+                    Company
+                  </th>
+                  <th className='px-3 py-2 text-left font-medium text-gray-700'>
+                    Account
+                  </th>
+                  <th className='px-3 py-2 text-left font-medium text-gray-700'>
+                    Sub Account
+                  </th>
+                  <th className='px-3 py-2 text-left font-medium text-gray-700'>
+                    Particulars
+                  </th>
+                  <th className='px-3 py-2 text-right font-medium text-gray-700'>
+                    Credit
+                  </th>
+                  <th className='px-3 py-2 text-right font-medium text-gray-700'>
+                    Debit
+                  </th>
+                  <th className='px-3 py-2 text-left font-medium text-gray-700'>
+                    Staff
+                  </th>
+                  <th className='px-3 py-2 text-left font-medium text-gray-700'>
+                    User
+                  </th>
+                  <th className='px-3 py-2 text-left font-medium text-gray-700'>
+                    Entry Date & Time
+                  </th>
+                  <th className='px-3 py-2 text-left font-medium text-gray-700'>
+                    Status
+                  </th>
+                  <th className='px-3 py-2 text-left font-medium text-gray-700'>
+                    Actions
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {getApprovedPageEntries().length === 0 ? (
+                  <tr>
+                    <td colSpan={13} className='text-center py-8 text-gray-500'>
+                      No approved records found matching the selected filters.
+                    </td>
+                  </tr>
+                ) : (
+                  getApprovedPageEntries().map((entry, index) => (
+                    <tr
+                      key={entry._deletedApproved ? `deleted-${entry.id}` : entry.id}
+                      className={`border-b transition-colors cursor-pointer ${
+                        // 17 Dec 2026: every approved row light green, approved deletes too
+                        'bg-green-50 hover:bg-green-100'
+                      }`}
+                      onDoubleClick={() => {
+                        setViewEntry(entry);
+                        setViewDraft({ ...entry });
+                        setViewEditing(false);
+                        setViewOpen(true);
+                      }}
+                      title="Double click to view details"
+                    >
+                      <td className='px-3 py-2 font-medium'>{index + 1}</td>
+                      <td className='px-3 py-2 fit-nowrap'>
+                        {format(new Date(entry.c_date), 'dd/MM/yyyy')}
+                      </td>
+                      <td className='px-3 py-2 font-medium text-blue-600 fit-name'>
+                        {entry.company_name}
+                      </td>
+                      <td className='px-3 py-2'>{entry.acc_name}</td>
+                      <td className='px-3 py-2'>{entry.sub_acc_name || '-'}</td>
+                      <td
+                        className='px-3 py-2 fit-particulars'
+                        title={entry.particulars}
+                      >
+                        {entry.particulars}
+                      </td>
+                      <td className='px-3 py-2 text-right font-medium text-green-600 fit-nowrap'>
+                        {entry.credit > 0
+                          ? `${entry.credit.toLocaleString()}`
+                          : '-'}
+                      </td>
+                      <td className='px-3 py-2 text-right font-medium text-red-600 fit-nowrap'>
+                        {entry.debit > 0
+                          ? `${entry.debit.toLocaleString()}`
+                          : '-'}
+                      </td>
+                      <td className='px-3 py-2'>{entry.staff}</td>
+                      <td className='px-3 py-2'>{entry.users}</td>
+                      <td className='px-3 py-2' title={entry._deletedApproved && entry.deleted_at ? `Deleted ${format(new Date(entry.deleted_at), 'dd/MM/yyyy hh:mm a')}${entry.deleted_by ? ` by ${entry.deleted_by}` : ''}` : undefined}>
+                        <span className='fit-nowrap'>{format(new Date(entry.c_date), 'dd/MM/yyyy')}</span>{' '}
+                        <span className='fit-nowrap'>{entry.entry_time && !isNaN(new Date(entry.entry_time).getTime()) ? format(new Date(entry.entry_time), 'hh:mm:ss a') : ''}</span>
+                      </td>
+                      <td className='px-3 py-2'>
+                        {entry._deletedApproved ? (
+                          <span className='inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800 border border-green-200 fit-nowrap'>
+                            🗑️ Delete Approved
+                          </span>
+                        ) : (
+                          <span className='inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800 border border-green-200'>
+                            ✅ Approved
+                          </span>
+                        )}
+                      </td>
+                      <td className='px-3 py-2'>
+                        <div className='flex gap-1.5'>
+                          <Button
+                            variant='secondary'
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setViewEntry(entry);
+                              setViewDraft({ ...entry });
+                              setViewEditing(false);
+                              setViewOpen(true);
+                            }}
+                            className='text-xs px-2 py-1'
+                          >
+                            View
+                          </Button>
+                          <Button
+                            variant='secondary'
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (entry._deletedApproved) handleCancelDeletedApprove(entry.id);
+                              else handleCancelDirectApprove(entry.id);
+                            }}
+                            className='text-xs px-2 py-1'
+                          >
+                            Cancel Approve
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          <LoadMoreBar shown={getApprovedPageEntries().length} total={approvedTableRows.length} onMore={() => setApprovedVisible(v => v + LOAD_STEP)} onRefresh={() => setApprovedVisible(LOAD_STEP)} />
+        </Card>
+      )}
+
       {/* View/Edit Modal */}
       {viewOpen && viewEntry && (
         <div className='fixed inset-0 z-50 bg-black bg-opacity-50 flex items-center justify-center p-4'>
