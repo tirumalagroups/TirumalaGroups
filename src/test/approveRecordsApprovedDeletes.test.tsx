@@ -1,6 +1,6 @@
 /**
  * Approve Records (12 Dec 2026): an approved delete shows in the "Approved Records" table of the day it
- * was deleted, marked "Delete Approved" (red), next to the normal approved entries. Cancel Approve on it
+ * was deleted, marked "Delete Approved" (green row, 17 Dec), next to the normal approved entries. Cancel Approve on it
  * puts it back to waiting in the Deleted Records table. A day picked by hand (e.g. a day with nothing
  * waiting) stays picked, so its approved records can be seen.
  */
@@ -91,11 +91,19 @@ describe('Approve Records: approved deletes in the Approved Records table', () =
     expect(rowWith(approved, 'APPROVED ENTRY 11 DEC')!.textContent).toContain('Approved');
     const d = rowWith(approved, 'APPROVED DELETE 11 DEC')!;
     expect(d.textContent).toContain('Delete Approved');
-    expect(d.className).toContain('bg-red-50');
+    // 17 Dec 2026: every approved row is light green, approved deletes too, with a green status
+    expect(d.className).toContain('bg-green-50');
+    expect(rowWith(approved, 'APPROVED ENTRY 11 DEC')!.className).toContain('bg-green-50');
+    expect(Array.from(d.querySelectorAll('span')).find(x => (x.textContent || '').includes('Delete Approved'))!.className).toContain('bg-green-100');
     expect(approved.textContent).not.toContain('WAITING DELETE 11 DEC');  // still waiting: in Deleted Records
     expect(approved.textContent).not.toContain('APPROVED DELETE 5 DEC');  // another day
     expect(approved.textContent).toContain('Showing 2 of 2 records');
     expect(rowWith(card('Deleted Records'), 'WAITING DELETE 11 DEC')).toBeTruthy();
+  });
+
+  it('Deleted Records table comes before Approved Records (17 Dec 2026)', () => {
+    const order = card('Deleted Records').compareDocumentPosition(card('Approved Records'));
+    expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('approving a waiting delete moves it into Approved Records', async () => {

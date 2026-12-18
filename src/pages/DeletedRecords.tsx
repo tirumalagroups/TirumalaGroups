@@ -9,7 +9,6 @@ import { useBook } from '../contexts/BookContext';
 import { useTableMode } from '../contexts/TableModeContext';
 import toast from 'react-hot-toast';
 import { format } from 'date-fns';
-import { deletedOnDay } from '../utils/dateUtils';
 import {
   Trash2,
   RotateCcw,
@@ -23,6 +22,9 @@ import {
   ChevronRight,
   Download,
 } from 'lucide-react';
+
+// Entry date of a deleted entry as yyyy-MM-dd (the calendar dots and the date filter use it)
+const entryDay = (record: { c_date?: string | null }) => (record?.c_date || '').slice(0, 10);
 
 interface DeletedRecord {
   id: string;
@@ -94,17 +96,13 @@ const DeletedRecords: React.FC = () => {
     }
   }, [showCalendar]);
 
-  // Red dots (4 Dec 2026): only days that still have a delete WAITING for approval, on the day it was
-  // deleted (same rule as Approve Records). Once it is approved or rejected, the dot goes off.
+  // Red dots (17 Dec 2026, this page only): on the ENTRY DATE of every deleted entry, whether the delete
+  // is approved or still waiting. A date with nothing deleted from it has no dot.
   const getDatesWithDeletedRecords = useMemo(() => {
     const datesWithDeleted = new Set<string>();
     deletedRecords.forEach(record => {
-      const approved: any = record.approved;
-      const waiting = approved !== true && String(approved).toLowerCase() !== 'true' && approved !== 'rejected';
-      if (waiting) {
-        const day = deletedOnDay(record);
-        if (day) datesWithDeleted.add(day);
-      }
+      const day = entryDay(record);
+      if (day) datesWithDeleted.add(day);
     });
     return datesWithDeleted;
   }, [deletedRecords]);
@@ -240,8 +238,8 @@ const DeletedRecords: React.FC = () => {
 
     // Date filter
     if (selectedDate) {
-      // Same day as the calendar marks (local time, not the UTC date in deleted_at)
-      filtered = filtered.filter(record => deletedOnDay(record) === selectedDate);
+      // Same day as the calendar marks: the entry date (17 Dec 2026)
+      filtered = filtered.filter(record => entryDay(record) === selectedDate);
     }
 
     // Company filter
@@ -451,6 +449,7 @@ const DeletedRecords: React.FC = () => {
             const isToday = dateStr === format(today, 'yyyy-MM-dd');
             const isSelected = dateStr === selectedDate;
             const hasDeletedRecords = getDatesWithDeletedRecords.has(dateStr);
+            // Today is light blue (18 Dec 2026), so red only means something was deleted from that date
             
             return (
               <button
@@ -459,7 +458,8 @@ const DeletedRecords: React.FC = () => {
                 className={`
                   relative p-2 text-xs rounded hover:bg-red-100 transition-colors
                   ${!isCurrentMonth ? 'text-gray-300' : 'text-gray-700'}
-                  ${isToday ? 'bg-red-200 font-bold' : ''}
+                  ${isToday ? 'font-bold' : ''}
+                  ${isToday && !isSelected ? 'bg-blue-100' : ''}
                   ${isSelected ? 'bg-red-500 text-white' : ''}
                 `}
               >
@@ -475,7 +475,7 @@ const DeletedRecords: React.FC = () => {
         <div className="mt-3 flex items-center justify-between text-xs text-gray-500">
           <div className="flex items-center gap-2">
             <div className="w-1.5 h-1.5 bg-red-500 rounded-full opacity-80 shadow-sm"></div>
-            <span>Delete waiting for approval</span>
+            <span>Entries deleted from this date</span>
           </div>
           <div className="flex gap-2">
             {selectedDate && (
